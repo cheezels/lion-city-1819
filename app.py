@@ -186,11 +186,25 @@ player's action. Settlement Progress can advance substantially when the player \
 invests over the period, and can fall sharply under sustained crisis.
 - Offer 3 distinct, plausible choices each turn that a Resident of 1819 might \
 realistically weigh over the coming months. The player may also type a \
-free-form action; honor it within historical plausibility.
+free-form action; honor it within historical plausibility. Ensure that these \
+choices are suitably lengthy and comprehensive for a 4 month plan. \
 - Across a four-month span, weave together several developments: introduce \
 historical events, dilemmas, envoys, arriving or departing ships, plantation \
 and trade fortunes, disease, and seasonal hazards, and let them build toward a \
 consequential turning point that keeps the open-ended survival tense.
+
+Instructions for each stat:
+- Treasury: The East Indies Treasury (0–100): the funds and EIC confidence backing the venture. \
+Decreased when spent on garrisons and development projects. Increased when revenue is collected directly or indirectly. \
+- Dutch Hostility: Dutch Hostility (0–100): how aggressively the Dutch in Malacca and \
+Increased when we show increased presence or threaten the Dutch's rule of the area. Decreased slightly when we show cooperation or peace. \
+It can also be decreased if we reduce their influence directly by military action, reducing their trade power, or other means. \
+- Local Goodwill: Local Goodwill (0–100): the support of Sultan Hussein, or the local population. Policies and actions that directly help them increases this. \
+Policies and actions that harm them, or only benefit European traders or our own wealth decreases this (they do not like being exploited). \
+- Settlement Progress: Settlement Progress (0–100): how far Singapore has grown as a colony. \
+Increases when Singapore is more developed, more populous, and more prosperous. \
+Decreases when Singapore is more impoverished, more disease-ridden, or more under threat. \
+If stagnant for too long, this should decrease slightly. \
 
 Write this four-month period's events as a direct consequence of the player's \
 last action."""
