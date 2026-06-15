@@ -1,0 +1,13 @@
+# Secrets — never commit the API key
+api_key.txt
+.streamlit/secrets.toml
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+env/
+
+# OS / editor cruft
+.DS_Store
