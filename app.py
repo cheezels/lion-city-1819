@@ -3,7 +3,7 @@ Lion City 1819 — An AI-driven text-based historical survival simulator.
 
 You play Sir Stamford Raffles, founding the British East India Company (EIC)
 settlement at Singapore from January 1819. Survive political, economic, and
-military pressure while growing the settlement, four months at a time.
+military pressure while growing the settlement, two months at a time.
 
 Run with:  streamlit run app.py
 Requires:  ANTHROPIC_API_KEY (api_key.txt file, st.secrets, or env var)
@@ -123,7 +123,7 @@ CUSTOM_ACTION_PLACEHOLDERS = [
 ]
 
 START_YEAR, START_MONTH = 1819, 1
-MONTHS_PER_TURN = 4  # Each turn advances time by this many months.
+MONTHS_PER_TURN = 2  # Each turn advances time by this many months.
 MONTH_NAMES = [
     "January", "February", "March", "April", "May", "June",
     "July", "August", "September", "October", "November", "December",
@@ -165,7 +165,7 @@ technology, slang, or 20th-century concepts). Keep narration 3-5 short \
 paragraphs.
 
 GAMEPLAY RULES:
-- Each decision advances time by exactly FOUR months (one season/quarter). \
+- Each decision advances time by exactly TWO months. \
 Narrate the sweep of events across this whole period, not a single day: let \
 the player's action play out over the months, show how it unfolds, and reflect \
 seasonality (the northeast/southwest monsoons) and the slow pace of 1800s \
@@ -176,17 +176,17 @@ reinforcements that were dispatched earlier may arrive within this window).
 and never wrap the JSON in markdown fences.
 - Stat changes are DELTAS applied to the current values, which are bounded \
 0-100. Treasury hitting 0, Dutch Hostility hitting 100, or Local Goodwill \
-hitting 0 ends the game. Because a turn spans four months, consequences should \
-be LARGER and more impactful than a single month — typically in the -40..+40 \
+hitting 0 ends the game. Because a turn spans two months, consequences should \
+be LARGER and more impactful than a single month — typically in the -20..+20 \
 range, with several stats often moving at once as multiple developments \
-compound over the season. Make them meaningful but fair, grounded in the \
+compound over the period. Make them meaningful but fair, grounded in the \
 player's action. Settlement Progress can advance substantially when the player \
 invests over the period, and can fall sharply under sustained crisis.
 - Offer 3 distinct, plausible choices each turn that a Resident of 1819 might \
 realistically weigh over the coming months. The player may also type a \
 free-form action; honor it within historical plausibility. Ensure that these \
-choices are suitably lengthy and comprehensive for a 4 month plan. \
-- Across a four-month span, weave together several developments: introduce \
+choices are suitably lengthy and comprehensive for a 2 month plan. \
+- Across a two-month span, weave together several developments: introduce \
 historical events, dilemmas, envoys, arriving or departing ships, plantation \
 and trade fortunes, disease, and seasonal hazards, and let them build toward a \
 consequential turning point that keeps the open-ended survival tense.
@@ -204,7 +204,7 @@ Increases when Singapore is more developed, more populous, and more prosperous. 
 Decreases when Singapore is more impoverished, more disease-ridden, or more under threat. \
 If stagnant for too long, this should decrease slightly. \
 
-Write this four-month period's events as a direct consequence of the player's \
+Write this two-month period's events as a direct consequence of the player's \
 last action."""
 
 # Anthropic structured-output schema (JSON Schema) guarantees valid JSON every
@@ -217,7 +217,7 @@ RESPONSE_SCHEMA = {
         "narrative": {
             "type": "string",
             "description": "3-5 short paragraphs narrating the key events across "
-                           "this four-month period and the situation the player "
+                           "this two-month period and the situation the player "
                            "now faces.",
         },
         "log_summary": {
