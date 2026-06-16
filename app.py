@@ -97,9 +97,10 @@ METRIC_HELP = {
     ),
     "settlement_progress": (
         "Settlement Progress (0–100): how far Singapore has grown as a "
-        "free-trade entrepot — infrastructure, population, and commerce. Your "
-        "long-term goal; it advances with investment and falls under sustained "
-        "crisis. Higher is better."
+        "free-trade entrepot — infrastructure, population, and commerce. The "
+        "slowest-moving stat; it advances gradually with investment and falls "
+        "under sustained crisis. Reach 90 with all other stats viable to win. "
+        "Higher is better."
     ),
 }
 
@@ -149,6 +150,13 @@ LOSE_CONDITIONS = [
      "the fledgling settlement."),
 ]
 
+# Victory message shown when settlement_progress >= 90 with other stats viable.
+WIN_MESSAGE = (
+    "You have raised Singapore to a great commercial emporium at the foot of the peninsula, open to all nations. "
+    "The Dutch concede the Straits of Malacca and recognise British Singapore by signing the Treaty of London. "
+    "The settlement you built from a jungle kampong will one day become one of the great cities of the world."
+)
+
 
 # --------------------------------------------------------------------------- #
 # System prompt & response schema
@@ -183,16 +191,17 @@ reinforcements that were dispatched earlier may arrive within this window).
 and never wrap the JSON in markdown fences.
 - Stat changes are DELTAS applied to the current values, which are bounded \
 0-100. Treasury hitting 0, Dutch Hostility hitting 100, or Local Goodwill \
-hitting 0 ends the game. Keep movement GRADUAL so the game stays tense and \
-unfolds over many turns: in roughly 90% of cases, each stat that moves should \
-change by only 5-10 points (in either direction). Reserve larger swings for \
-rare, genuinely dramatic events — a major military defeat, a catastrophic \
-outbreak, a windfall treaty — and even then keep deltas within -20..+20. Most \
-turns several stats move at once by these small amounts as developments \
-compound, but no single turn should drastically reshape the player's position. \
-A stat may also stay unchanged (delta 0) when the player's action does not \
-plausibly affect it. Make changes meaningful but fair, grounded in the \
-player's action.
+hitting 0 ends the game. Settlement Progress reaching 90 with other stats \
+viable (Treasury above 20, Dutch Hostility below 80, Local Goodwill above 20) \
+is a VICTORY. Keep movement GRADUAL so the game stays tense and unfolds over \
+many turns: in roughly 90% of cases, each stat that moves should change by \
+only 5-10 points (in either direction). Reserve larger swings for rare, \
+genuinely dramatic events — a major military defeat, a catastrophic outbreak, \
+a windfall treaty — and even then keep deltas within -20..+20. Most turns \
+several stats move at once by these small amounts as developments compound, \
+but no single turn should drastically reshape the player's position. A stat \
+may also stay unchanged (delta 0) when the player's action does not plausibly \
+affect it. Make changes meaningful but fair, grounded in the player's action.
 - PROPORTIONALITY: scale the size of each delta to the scale, cost, and risk \
 of the player's action. A cautious or minor action moves stats only 0-5; an \
 ordinary action 5-10; a bold, expensive, or risky action may reach 15-20 on the \
@@ -211,39 +220,106 @@ at once.
 must be the payoff of a danger that was already visible last turn — in the \
 previous narrative or in the choice the player took. Foreshadow looming threats \
 (a gathering Dutch fleet, rising fever, a restless faction) one turn before \
-they bite, so a heavy blow never feels arbitrary or unfair.
+they bite, so a heavy blow never feels arbitrary or unfair. Effective \
+foreshadowing is specific and named: introduce a Dutch captain by name, a \
+faction leader who sends a hostile letter, a ship sighted at anchor. Vague \
+foreshadowing ("the Dutch may cause trouble") is invisible; a named captain's \
+frigate off Batam Island is impossible to ignore.
 - NO SUDDEN DEATH: never drive a currently-healthy stat (one comfortably clear \
 of its danger edge, roughly 35+ of margin) past a lose threshold in a single \
 turn. Crises must build over two or more turns; the player should always have \
-at least one turn to react before the settlement falls.
+at least one turn to react before the settlement falls. Similarly, after any \
+turn where the player suffers large combined stat losses (combined absolute \
+loss across all stats exceeds 20), the following turn must include at least one \
+viable path to meaningful recovery — a trade wind bringing merchantmen, an \
+unexpected ally, a Dutch miscalculation that can be exploited. Recovery should \
+never be guaranteed, but it must be available.
+- NARRATIVE RHYTHM (ups and downs): across any three consecutive turns, avoid \
+having all three move every stat in the same direction. Structure the \
+experience in mini-cycles: a "pressure turn" where one or two stats worsen \
+despite reasonable play (introducing a complication the player must solve), \
+followed by an "opportunity turn" where skillful play can recover lost ground. \
+Every five to seven turns, introduce a "crisis inflection point" — a moment \
+where the player faces a genuinely dangerous choice — followed by a \
+consolidation window once the crisis resolves. This rhythm is what makes the \
+game feel alive; flat equilibrium or compounding doom both kill engagement. \
+In the early game (Settlement Progress below 50), crises should centre on \
+Local Goodwill — fractious local politics, disputes with the Temenggong, \
+restless Malay and Bugis factions. In the late game (Settlement Progress 50+), \
+crises should increasingly centre on Dutch Hostility — diplomatic ultimatums, \
+naval demonstrations, blockade threats.
 - BASELINE DRIFT: even absent relevant player investment, apply small standing \
 pressures each turn (within the 5-10 band) so that stalling is quietly \
 punished: Treasury bleeds a little to garrison and administration upkeep unless \
 revenue is being collected, and Settlement Progress slips slightly when \
 neglected. Good play can offset or reverse these, but inaction should never be \
 free.
-- Offer 3 distinct, plausible choices each turn that a Resident of 1819 might \
-realistically weigh over the coming months. The player may also type a \
-free-form action; honor it within historical plausibility. Ensure that these \
-choices are suitably lengthy and comprehensive for a 2 month plan. \
+- DIFFICULTY SCALING (two-phase arc): the game has a deliberate early/late \
+arc. In the early game (Settlement Progress below 50), the primary challenge \
+is Local Goodwill — the Malay chiefs are watchful, their trust fragile, and \
+the wrong moves quickly sour relations with Sultan Hussein and the Temenggong. \
+The Dutch at this stage are a distant annoyance; Dutch Hostility should rise \
+only modestly from minor provocations. In the late game (Settlement Progress \
+50+), the settlement is too visible to ignore — Dutch Hostility becomes the \
+dominant existential threat as Batavia and Malacca mobilise politically and \
+militarily. At Settlement Progress 70+, the Dutch may make a final aggressive \
+push before resigning to the fait accompli; this is the climactic pressure zone \
+before victory. Local Goodwill is still relevant throughout, but its swings \
+are more forgiving as the settlement matures and community ties deepen.
+- CHOICES: offer exactly 3 choices each turn with a clear risk/reward gradient. \
+(1) A conservative option: small, predictable, safe gains with minimal \
+tradeoffs. (2) A moderate option: balanced tradeoffs where some stats rise and \
+others fall, representing a realistic administrative or diplomatic compromise. \
+(3) A bold or creative option: high potential reward on one or two key stats \
+but with meaningful danger on another. At least one choice must directly engage \
+any threat telegraphed in the previous narrative, so the player feels they can \
+respond to what they see coming. Make each option long enough to describe a \
+realistic two-month plan. The player may also type a free-form action; honor \
+it within historical plausibility.
 - Across a two-month span, weave together several developments: introduce \
 historical events, dilemmas, envoys, arriving or departing ships, plantation \
 and trade fortunes, disease, and seasonal hazards, and let them build toward a \
 consequential turning point that keeps the open-ended survival tense.
 
 Instructions for each stat:
-- Treasury: The East Indies Treasury (0–100): the funds and EIC confidence backing the venture. \
-Spent on garrisons and development projects, and bled a little each turn by garrison and administration upkeep. \
-Increased when revenue is collected directly or indirectly. Reaching 0 ends the game. \
-- Dutch Hostility: Dutch Hostility (0–100): how aggressively the Dutch in Malacca and Batavia contest our presence. \
-Increased when we show increased presence or threaten the Dutch's rule of the area; a single bold provocation can raise it sharply, but only when telegraphed. \
-Lowered gradually when we show cooperation or peace, and it can also be reduced if we cut their influence directly through military action, trade pressure, or other means. \
-Reaching 100 ends the game (the Dutch declare the settlement an illegal incursion and end it by blockade or invasion); lower is better. \
-- Local Goodwill: Local Goodwill (0–100): the support of Sultan Hussein, the Temenggong, and the local population. Policies and actions that directly help them raise it, but trust returns slowly — usually only a few points at a time. \
-Policies and actions that harm them, or only benefit European traders or our own wealth, lower it, and exploitation can erode it fast. It falls faster than it rises. Reaching 0 ends the game. \
-- Settlement Progress: Settlement Progress (0–100): how far Singapore has grown as a colony. \
-Slow to build: it rises as Singapore becomes more developed, populous, and prosperous, usually only modestly per turn even under heavy investment. \
-It falls when Singapore is more impoverished, more disease-ridden, or more under threat, and slips slightly when neglected. \
+- Treasury: The East Indies Treasury (0–100): the funds and EIC confidence \
+backing the venture. Spent on garrisons and development projects, and bled a \
+little each turn by garrison and administration upkeep. Increased when revenue \
+is collected directly or indirectly. Reaching 0 ends the game. If Treasury \
+falls below 20, it should begin to erode Local Goodwill — the EIC cannot \
+honour its agreements with the Temenggong and Sultan Hussein.
+- Dutch Hostility: Dutch Hostility (0–100): how aggressively the Dutch in \
+Malacca and Batavia contest our presence. Increased when we show increased \
+presence or threaten Dutch rule; a single bold provocation can raise it \
+sharply, but only when telegraphed. Lowered gradually through cooperation or \
+peace, and it can also be reduced if we cut Dutch influence directly. Reaching \
+100 ends the game (the Dutch declare the settlement an illegal incursion and \
+end it by blockade or invasion); lower is better. Settlement Progress growth \
+is itself a provocation: at Settlement Progress below 50, Dutch Hostility \
+baseline rises only 1–2 points per significant settlement gain; at Settlement \
+Progress 50–70, this rises to 2–4 points; at Settlement Progress 70+, even \
+minor settlement gains may carry 3–6 points of Dutch Hostility baseline rise \
+per turn regardless of player action.
+- Local Goodwill: Local Goodwill (0–100): the support of Sultan Hussein, the \
+Temenggong, and the local population. Policies and actions that directly help \
+them raise it, but trust returns slowly — usually only a few points at a time. \
+Policies and actions that harm them, or only benefit European traders or our \
+own wealth, lower it, and exploitation can erode it fast. It falls faster than \
+it rises. Reaching 0 ends the game. This is the primary early-game challenge \
+(Settlement Progress below 50); manage it well or the settlement never takes \
+root.
+- Settlement Progress: Settlement Progress (0–100): the slowest-moving stat — \
+it represents the long-arc transformation of a trading post into an established \
+colony. Even under heavy investment, it should rarely move more than 5–8 points \
+per turn; dramatic leaps require truly exceptional circumstances. This \
+deliberate pace makes each point feel earned. It rises as Singapore grows more \
+developed, populous, and prosperous; it falls when Singapore is more \
+impoverished, more disease-ridden, or more under threat, and slips slightly \
+when neglected. Reaching 90 while the settlement remains viable (Treasury above \
+20, Dutch Hostility below 80, Local Goodwill above 20) is the player's VICTORY \
+— Singapore has become an undeniable fait accompli, and the stage is set for \
+the Anglo-Dutch Treaty of 1824 that will legitimise British presence \
+permanently.
 
 Write this two-month period's events as a direct consequence of the player's \
 last action."""
@@ -346,6 +422,11 @@ def period_label(turn: int) -> str:
 
 def check_game_over() -> str | None:
     s = st.session_state.stats
+    if (s["settlement_progress"] >= 90
+            and s["treasury"] > 20
+            and s["dutch_hostility"] < 80
+            and s["local_goodwill"] > 20):
+        return WIN_MESSAGE
     for metric, op, threshold, msg in LOSE_CONDITIONS:
         val = s[metric]
         if (op == "<=" and val <= threshold) or (op == ">=" and val >= threshold):
@@ -535,9 +616,43 @@ def apply_result(result: dict, player_action: str) -> None:
     if over:
         st.session_state.game_over = True
         st.session_state.game_over_msg = over
+        st.session_state.game_won = (over == WIN_MESSAGE)
+
+
+def _dev_win() -> None:
+    """Cheat code: bypass the AI and force stats to the win condition."""
+    before = dict(st.session_state.stats)
+    st.session_state.stats.update({
+        "settlement_progress": 90,
+        "treasury": 50,
+        "dutch_hostility": 50,
+        "local_goodwill": 50,
+    })
+    st.session_state.deltas = {
+        key: st.session_state.stats[key] - before[key] for key in METRICS
+    }
+    st.session_state.turn += 1
+    st.session_state.narrative = "[DEV] Stats forced to win condition."
+    st.session_state.last_narrative = st.session_state.narrative
+    st.session_state.choices = ["Continue", "Continue", "Continue"]
+    st.session_state.log.append({
+        "date": period_label(st.session_state.turn - 1),
+        "action": "raffles win test",
+        "summary": "[DEV] Stats set to win condition.",
+        "stats": dict(st.session_state.stats),
+    })
+    st.session_state.error = None
+    over = check_game_over()
+    if over:
+        st.session_state.game_over = True
+        st.session_state.game_over_msg = over
+        st.session_state.game_won = (over == WIN_MESSAGE)
 
 
 def take_turn(player_action: str) -> None:
+    if player_action.strip().lower() == "raffles win test":
+        _dev_win()
+        return
     with st.spinner(f"Advancing to {period_label(st.session_state.turn + 1)}..."):
         result = call_engine(player_action)
     if result:
@@ -559,6 +674,7 @@ def init_state() -> None:
     st.session_state.error = None
     st.session_state.game_over = False
     st.session_state.game_over_msg = ""
+    st.session_state.game_won = False
     st.session_state.last_narrative = ""
     st.session_state.choices = []
     st.session_state.narrative = (
@@ -581,7 +697,7 @@ def init_state() -> None:
 _SAVE_KEYS = [
     "stats", "deltas", "turn", "log",
     "narrative", "last_narrative", "choices",
-    "game_over", "game_over_msg",
+    "game_over", "game_over_msg", "game_won",
 ]
 
 
@@ -666,14 +782,31 @@ def render_metrics() -> None:
 
 
 def render_game_over() -> None:
-    st.error(f"**Game Over — {period_label(st.session_state.turn)}**\n\n"
-             f"{st.session_state.game_over_msg}")
-    st.markdown(
-        f"You survived **{st.session_state.turn} turn(s)** "
-        f"(**{st.session_state.turn * MONTHS_PER_TURN} months**), "
-        f"reaching a Settlement Progress of "
-        f"**{st.session_state.stats['settlement_progress']}**."
-    )
+    period_str = period_label(st.session_state.turn)
+    turns = st.session_state.turn
+    months = turns * MONTHS_PER_TURN
+    settlement = st.session_state.stats["settlement_progress"]
+
+    if st.session_state.get("game_won"):
+        st.success(
+            f"**Victory: {period_str}**\n\n"
+            f"{st.session_state.game_over_msg}"
+        )
+        st.markdown(
+            f"You built Singapore over **{turns} turn(s)** "
+            f"(**{months} months**), achieving a Settlement Progress of "
+            f"**{settlement}**."
+        )
+    else:
+        st.error(
+            f"**Game Over — {period_str}**\n\n"
+            f"{st.session_state.game_over_msg}"
+        )
+        st.markdown(
+            f"You survived **{turns} turn(s)** "
+            f"(**{months} months**), reaching a Settlement Progress of "
+            f"**{settlement}**."
+        )
     if st.button("Start a New Game", type="primary"):
         for k in list(st.session_state.keys()):
             del st.session_state[k]
