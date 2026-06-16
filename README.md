@@ -19,24 +19,24 @@ Inspired by *History Simulator: Chongzhen*.
 
 ## Setup
 
-Get a **free** Gemini API key (no card needed) at
-[aistudio.google.com/apikey](https://aistudio.google.com/apikey), then:
+Get an Anthropic API key at
+[console.anthropic.com](https://console.anthropic.com/), then:
 
 ```bash
 pip install -r requirements.txt
-export GEMINI_API_KEY="AIza..."   # or set it in .streamlit/secrets.toml / the GEMINI_API_KEY constant
+export ANTHROPIC_API_KEY="sk-ant-..."   # or set it in .streamlit/secrets.toml / api_key.txt
 streamlit run app.py
 ```
 
-The free tier (Flash models) allows roughly 1,500 requests/day and ~10/min —
-plenty for solo play. If you hit a 429, just wait a minute. Swap the model via
-the `MODEL` constant in `app.py`.
+If you hit a 429, that's a rate limit — the SDK retries with backoff, so just
+wait a moment. Swap the model (default `claude-opus-4-8`) via the `MODEL`
+constant in `app.py`.
 
 ## How it works
 
-- **Engine:** Google Gemini (free-tier Flash) using native **structured JSON
-  output** (`response_schema`), guaranteeing valid data every turn (narrative,
-  3 choices, stat deltas, log summary).
+- **Engine:** Anthropic's Claude (`claude-opus-4-8`) using native **structured
+  JSON output** (`output_config.format` with a JSON schema), guaranteeing valid
+  data every turn (narrative, 3 choices, stat deltas, log summary).
 - **State:** held in `st.session_state` — stats, turn counter, narrative, choices,
   and an event chronicle (shown in an inline "Chronicle" expander).
 - **Turns:** click an AI-generated choice *or* type a free-form order. Stat

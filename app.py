@@ -6,8 +6,8 @@ settlement at Singapore from January 1819. Survive political, economic, and
 military pressure while growing the settlement, four months at a time.
 
 Run with:  streamlit run app.py
-Requires:  GEMINI_API_KEY (api_key.txt file, st.secrets, or env var)
-           Get a free key at https://aistudio.google.com/apikey
+Requires:  ANTHROPIC_API_KEY (api_key.txt file, st.secrets, or env var)
+           Get a key at https://console.anthropic.com/
 """
 
 from __future__ import annotations
@@ -18,28 +18,26 @@ import random
 import streamlit as st
 
 try:
-    from google import genai
-    from google.genai import types
-    from google.genai import errors as genai_errors
+    import anthropic
 except ImportError:  # pragma: no cover
-    genai = None
+    anthropic = None
 
 
 # --------------------------------------------------------------------------- #
 # Configuration
 # --------------------------------------------------------------------------- #
 
-# --- Gemini API key -------------------------------------------------------- #
+# --- Anthropic API key ----------------------------------------------------- #
 # The key lives in a separate, git-ignored file so it is never committed.
 # Create a plain-text file named `api_key.txt` next to app.py containing only
-# your key (looks like "AIza..."). Get a free key at
-# https://aistudio.google.com/apikey
-# Alternatively use .streamlit/secrets.toml or the GEMINI_API_KEY env var.
+# your key (looks like "sk-ant-..."). Get a key at
+# https://console.anthropic.com/
+# Alternatively use .streamlit/secrets.toml or the ANTHROPIC_API_KEY env var.
 API_KEY_FILE = "api_key.txt"
 
-# Free-tier Flash model. Alternatives you can swap in: "gemini-2.0-flash",
-# "gemini-3-flash", "gemini-3.5-flash" (check availability on your key).
-MODEL = "gemini-2.5-flash"
+# Anthropic's most capable model. Alternatives you can swap in:
+# "claude-sonnet-4-6" (faster/cheaper), "claude-haiku-4-5" (fastest).
+MODEL = "claude-opus-4-8"
 # Headroom so the structured JSON (narrative + 3 choices + stats) is never
 # truncated mid-object — truncated JSON is the main cause of parse failures.
 MAX_TOKENS = 3000
@@ -209,8 +207,10 @@ If stagnant for too long, this should decrease slightly. \
 Write this four-month period's events as a direct consequence of the player's \
 last action."""
 
-# Gemini structured-output schema (OpenAPI subset) guarantees JSON every turn.
-# propertyOrdering keeps the model's output stable and well-formed.
+# Anthropic structured-output schema (JSON Schema) guarantees valid JSON every
+# turn via output_config.format. Anthropic structured outputs require
+# additionalProperties=false on every object; they don't support array
+# min/max constraints, so the "exactly 3 choices" rule is enforced in _validate.
 RESPONSE_SCHEMA = {
     "type": "object",
     "properties": {
@@ -236,19 +236,16 @@ RESPONSE_SCHEMA = {
             },
             "required": ["treasury", "dutch_hostility",
                          "local_goodwill", "settlement_progress"],
-            "propertyOrdering": ["treasury", "dutch_hostility",
-                                 "local_goodwill", "settlement_progress"],
+            "additionalProperties": False,
         },
         "choices": {
             "type": "array",
             "description": "Exactly 3 distinct action choices for the player.",
             "items": {"type": "string"},
-            "minItems": 3,
-            "maxItems": 3,
         },
     },
     "required": ["narrative", "log_summary", "stat_changes", "choices"],
-    "propertyOrdering": ["narrative", "log_summary", "stat_changes", "choices"],
+    "additionalProperties": False,
 }
 
 
@@ -257,12 +254,12 @@ RESPONSE_SCHEMA = {
 # --------------------------------------------------------------------------- #
 
 def get_api_key() -> str | None:
-    """Resolve the Gemini API key.
+    """Resolve the Anthropic API key.
 
     Resolution order (first hit wins):
       1. api_key.txt file next to app.py (path in API_KEY_FILE; git-ignored)
-      2. .streamlit/secrets.toml  (GEMINI_API_KEY or GOOGLE_API_KEY)
-      3. GEMINI_API_KEY / GOOGLE_API_KEY environment variables
+      2. .streamlit/secrets.toml  (ANTHROPIC_API_KEY)
+      3. ANTHROPIC_API_KEY environment variable
 
     The key is resolved entirely server-side; the player is never asked for it.
     """
@@ -275,14 +272,13 @@ def get_api_key() -> str | None:
             return file_key
     except OSError:
         pass
-    for name in ("GEMINI_API_KEY", "GOOGLE_API_KEY"):
-        try:
-            if name in st.secrets:
-                return st.secrets[name]
-        except Exception:
-            pass
+    try:
+        if "ANTHROPIC_API_KEY" in st.secrets:
+            return st.secrets["ANTHROPIC_API_KEY"]
+    except Exception:
+        pass
     import os
-    return os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY")
+    return os.environ.get("ANTHROPIC_API_KEY")
 
 
 def clamp(value: int) -> int:
@@ -392,22 +388,23 @@ def _validate(result: dict | None) -> dict | None:
 
 
 def _response_text(resp) -> str | None:
-    """Extract text from a Gemini response, guarding against blocked or
-    truncated candidates that would otherwise yield None or raise."""
+    """Extract text from an Anthropic response, guarding against refused or
+    truncated replies that would otherwise yield no usable JSON."""
     try:
-        candidates = getattr(resp, "candidates", None) or []
-        if candidates:
-            reason = getattr(candidates[0], "finish_reason", None)
-            # MAX_TOKENS means the JSON was cut off and won't parse.
-            if reason is not None and str(reason).endswith("MAX_TOKENS"):
-                return None
-        return resp.text
+        # max_tokens means the JSON was cut off and won't parse; refusal means
+        # the safety system declined and there is no structured content.
+        if resp.stop_reason in ("max_tokens", "refusal"):
+            return None
+        for block in resp.content:
+            if block.type == "text":
+                return block.text
+        return None
     except Exception:
         return None
 
 
 def call_engine(player_action: str) -> dict | None:
-    """Call Gemini with structured JSON output; return parsed dict or None."""
+    """Call Claude with structured JSON output; return parsed dict or None."""
     api_key = get_api_key()
     if not api_key:
         st.session_state.error = (
@@ -415,25 +412,23 @@ def call_engine(player_action: str) -> dict | None:
             "the operator."
         )
         return None
-    if genai is None:
+    if anthropic is None:
         st.session_state.error = (
-            "The 'google-genai' package is not installed. "
-            "Run: pip install google-genai"
+            "The 'anthropic' package is not installed. "
+            "Run: pip install anthropic"
         )
         return None
 
     try:
-        client = genai.Client(api_key=api_key)
-        resp = client.models.generate_content(
+        client = anthropic.Anthropic(api_key=api_key)
+        resp = client.messages.create(
             model=MODEL,
-            contents=build_prompt(player_action),
-            config=types.GenerateContentConfig(
-                system_instruction=SYSTEM_PROMPT,
-                temperature=0.9,
-                max_output_tokens=MAX_TOKENS,
-                response_mime_type="application/json",
-                response_schema=RESPONSE_SCHEMA,
-            ),
+            max_tokens=MAX_TOKENS,
+            system=SYSTEM_PROMPT,
+            messages=[{"role": "user", "content": build_prompt(player_action)}],
+            output_config={
+                "format": {"type": "json_schema", "schema": RESPONSE_SCHEMA}
+            },
         )
         text = _response_text(resp)
         if not text:
@@ -448,11 +443,13 @@ def call_engine(player_action: str) -> dict | None:
             )
             return None
         return result
-    except genai_errors.APIError as e:  # auth, quota, rate limit, etc.
-        code = getattr(e, "code", "?")
+    except anthropic.RateLimitError:
+        st.session_state.error = (
+            "API error (429): rate limit reached — wait a minute and retry."
+        )
+    except anthropic.APIStatusError as e:  # auth, permission, server, etc.
+        code = getattr(e, "status_code", "?")
         msg = getattr(e, "message", str(e))
-        if str(code) == "429":
-            msg += " (Free-tier rate limit — wait a minute and retry.)"
         st.session_state.error = f"API error ({code}): {msg}"
     except Exception as e:  # pragma: no cover - defensive catch-all
         st.session_state.error = f"Unexpected error: {e}"
