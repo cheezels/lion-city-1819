@@ -42,6 +42,11 @@ MODEL = "claude-opus-4-8"
 # truncated mid-object — truncated JSON is the main cause of parse failures.
 MAX_TOKENS = 3000
 
+# Hard ceiling on how far any single stat may move in one turn. The prompt asks
+# the model to keep swings small (typically 5-10, never beyond ±20); this is the
+# belt-and-suspenders guardrail so a misbehaving reply can never nuke a stat.
+MAX_DELTA = 20
+
 # Metric keys -> display label. Order here drives the metric column order.
 METRICS = {
     "treasury": "East Indies Treasury",
@@ -134,7 +139,7 @@ LOSE_CONDITIONS = [
     ("treasury", "<=", 0,
      "The EIC directors in Calcutta lose faith and pull all funding. "
      "The Singapore venture is abandoned."),
-    ("dutch_hostility", "<=", 0,
+    ("dutch_hostility", ">=", 100,
      "The Dutch declare the settlement an illegal incursion. A naval "
      "blockade and invasion force ends the British presence."),
     ("local_goodwill", "<=", 0,
@@ -176,12 +181,45 @@ reinforcements that were dispatched earlier may arrive within this window).
 and never wrap the JSON in markdown fences.
 - Stat changes are DELTAS applied to the current values, which are bounded \
 0-100. Treasury hitting 0, Dutch Hostility hitting 100, or Local Goodwill \
-hitting 0 ends the game. Because a turn spans two months, consequences should \
-be LARGER and more impactful than a single month — typically in the -20..+20 \
-range, with several stats often moving at once as multiple developments \
-compound over the period. Make them meaningful but fair, grounded in the \
-player's action. Settlement Progress can advance substantially when the player \
-invests over the period, and can fall sharply under sustained crisis.
+hitting 0 ends the game. Keep movement GRADUAL so the game stays tense and \
+unfolds over many turns: in roughly 90% of cases, each stat that moves should \
+change by only 5-10 points (in either direction). Reserve larger swings for \
+rare, genuinely dramatic events — a major military defeat, a catastrophic \
+outbreak, a windfall treaty — and even then keep deltas within -20..+20. Most \
+turns several stats move at once by these small amounts as developments \
+compound, but no single turn should drastically reshape the player's position. \
+A stat may also stay unchanged (delta 0) when the player's action does not \
+plausibly affect it. Make changes meaningful but fair, grounded in the \
+player's action.
+- PROPORTIONALITY: scale the size of each delta to the scale, cost, and risk \
+of the player's action. A cautious or minor action moves stats only 0-5; an \
+ordinary action 5-10; a bold, expensive, or risky action may reach 15-20 on the \
+stat it most affects. Large numbers must be EARNED by large moves — never hand \
+out big swings for timid choices.
+- TRADEOFFS (no free lunch): most meaningful actions should carry a cost as \
+well as a benefit, so several stats move in different directions. For example: \
+raising revenue through new taxes, port duties, or opium/gambling farms tends \
+to lower Local Goodwill; expanding presence, fortifying, or planting the flag \
+tends to raise Dutch Hostility; military or economic action against the Dutch \
+can lower Dutch Hostility but drains Treasury; rapid, aggressive growth can \
+unsettle the Dutch or the local population. Reward genuinely shrewd actions \
+that thread these tensions, but rarely let a single action improve everything \
+at once.
+- TELEGRAPHING (earned swings): any single negative delta larger than about 10 \
+must be the payoff of a danger that was already visible last turn — in the \
+previous narrative or in the choice the player took. Foreshadow looming threats \
+(a gathering Dutch fleet, rising fever, a restless faction) one turn before \
+they bite, so a heavy blow never feels arbitrary or unfair.
+- NO SUDDEN DEATH: never drive a currently-healthy stat (one comfortably clear \
+of its danger edge, roughly 35+ of margin) past a lose threshold in a single \
+turn. Crises must build over two or more turns; the player should always have \
+at least one turn to react before the settlement falls.
+- BASELINE DRIFT: even absent relevant player investment, apply small standing \
+pressures each turn (within the 5-10 band) so that stalling is quietly \
+punished: Treasury bleeds a little to garrison and administration upkeep unless \
+revenue is being collected, and Settlement Progress slips slightly when \
+neglected. Good play can offset or reverse these, but inaction should never be \
+free.
 - Offer 3 distinct, plausible choices each turn that a Resident of 1819 might \
 realistically weigh over the coming months. The player may also type a \
 free-form action; honor it within historical plausibility. Ensure that these \
@@ -193,16 +231,17 @@ consequential turning point that keeps the open-ended survival tense.
 
 Instructions for each stat:
 - Treasury: The East Indies Treasury (0–100): the funds and EIC confidence backing the venture. \
-Decreased when spent on garrisons and development projects. Increased when revenue is collected directly or indirectly. \
-- Dutch Hostility: Dutch Hostility (0–100): how aggressively the Dutch in Malacca and \
-Increased when we show increased presence or threaten the Dutch's rule of the area. Decreased slightly when we show cooperation or peace. \
-It can also be decreased if we reduce their influence directly by military action, reducing their trade power, or other means. \
-- Local Goodwill: Local Goodwill (0–100): the support of Sultan Hussein, or the local population. Policies and actions that directly help them increases this. \
-Policies and actions that harm them, or only benefit European traders or our own wealth decreases this (they do not like being exploited). \
+Spent on garrisons and development projects, and bled a little each turn by garrison and administration upkeep. \
+Increased when revenue is collected directly or indirectly. Reaching 0 ends the game. \
+- Dutch Hostility: Dutch Hostility (0–100): how aggressively the Dutch in Malacca and Batavia contest our presence. \
+Increased when we show increased presence or threaten the Dutch's rule of the area; a single bold provocation can raise it sharply, but only when telegraphed. \
+Lowered gradually when we show cooperation or peace, and it can also be reduced if we cut their influence directly through military action, trade pressure, or other means. \
+Reaching 100 ends the game (the Dutch declare the settlement an illegal incursion and end it by blockade or invasion); lower is better. \
+- Local Goodwill: Local Goodwill (0–100): the support of Sultan Hussein, the Temenggong, and the local population. Policies and actions that directly help them raise it, but trust returns slowly — usually only a few points at a time. \
+Policies and actions that harm them, or only benefit European traders or our own wealth, lower it, and exploitation can erode it fast. It falls faster than it rises. Reaching 0 ends the game. \
 - Settlement Progress: Settlement Progress (0–100): how far Singapore has grown as a colony. \
-Increases when Singapore is more developed, more populous, and more prosperous. \
-Decreases when Singapore is more impoverished, more disease-ridden, or more under threat. \
-If stagnant for too long, this should decrease slightly. \
+Slow to build: it rises as Singapore becomes more developed, populous, and prosperous, usually only modestly per turn even under heavy investment. \
+It falls when Singapore is more impoverished, more disease-ridden, or more under threat, and slips slightly when neglected. \
 
 Write this two-month period's events as a direct consequence of the player's \
 last action."""
@@ -461,8 +500,11 @@ def apply_result(result: dict, player_action: str) -> None:
     deltas = result.get("stat_changes", {})
     before = dict(st.session_state.stats)
     for key in METRICS:
+        # Cap the raw delta to ±MAX_DELTA before applying, then clamp the
+        # resulting value to the 0-100 range the UI/lose-conditions expect.
+        delta = max(-MAX_DELTA, min(MAX_DELTA, int(deltas.get(key, 0))))
         st.session_state.stats[key] = clamp(
-            st.session_state.stats[key] + int(deltas.get(key, 0))
+            st.session_state.stats[key] + delta
         )
     # Record the actual visible movement after clamping — this is what the
     # bars show, so the displayed change always matches the displayed value.
