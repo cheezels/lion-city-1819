@@ -38,7 +38,7 @@ API_KEY_FILE = "api_key.txt"
 
 # Anthropic's most capable model. Alternatives you can swap in:
 # "claude-sonnet-4-6" (faster/cheaper), "claude-haiku-4-5" (fastest).
-MODEL = "claude-opus-4-8"
+MODEL = "claude-sonnet-4-6"
 # Headroom so the structured JSON (narrative + 3 choices + stats) is never
 # truncated mid-object — truncated JSON is the main cause of parse failures.
 MAX_TOKENS = 3000
@@ -132,6 +132,7 @@ CUSTOM_ACTION_PLACEHOLDERS = [
 START_YEAR, START_MONTH = 1819, 1
 MONTHS_PER_TURN = 2  # Each turn advances time by this many months.
 CHRONICLE_CONTEXT_TURNS = 5  # Log summaries sent to AI as recent history context.
+ANNUAL_SUMMARY_TURNS = 6    # Trigger a Year-in-Review summary every N turns; expand to 12+ later.
 MONTH_NAMES = [
     "January", "February", "March", "April", "May", "June",
     "July", "August", "September", "October", "November", "December",
@@ -549,11 +550,30 @@ def call_engine(player_action: str) -> dict | None:
 
     try:
         client = anthropic.Anthropic(api_key=api_key)
+
+        history = st.session_state.get("messages", [])
+        # First turn of a new game or first turn after a save-load: inject full context.
+        # On subsequent turns the model already has history so we only send the action.
+        if not history:
+            user_content = build_prompt(player_action)
+        else:
+            user_content = (
+                f"CURRENT PERIOD ({MONTHS_PER_TURN} months): "
+                f"{period_label(st.session_state.turn)}\n"
+                f"CURRENT STATS (0-100): "
+                f"Treasury={st.session_state.stats['treasury']}, "
+                f"Dutch Hostility={st.session_state.stats['dutch_hostility']}, "
+                f"Local Goodwill={st.session_state.stats['local_goodwill']}, "
+                f"Settlement Progress={st.session_state.stats['settlement_progress']}\n\n"
+                f"PLAYER ACTION FOR THIS PERIOD: {player_action}"
+            )
+        messages = history + [{"role": "user", "content": user_content}]
+
         resp = client.messages.create(
             model=MODEL,
             max_tokens=MAX_TOKENS,
             system=SYSTEM_PROMPT,
-            messages=[{"role": "user", "content": build_prompt(player_action)}],
+            messages=messages,
             output_config={
                 "format": {"type": "json_schema", "schema": RESPONSE_SCHEMA}
             },
@@ -570,6 +590,11 @@ def call_engine(player_action: str) -> dict | None:
                 "Engine returned malformed output. Please try again."
             )
             return None
+
+        # Persist the full exchange so the next turn sees the accumulated history.
+        messages.append({"role": "assistant", "content": text})
+        st.session_state.messages = messages
+
         return result
     except anthropic.RateLimitError:
         st.session_state.error = (
@@ -582,6 +607,53 @@ def call_engine(player_action: str) -> dict | None:
     except Exception as e:  # pragma: no cover - defensive catch-all
         st.session_state.error = f"Unexpected error: {e}"
     return None
+
+
+def generate_annual_summary() -> str:
+    """Call Claude to produce a rich Year-in-Review narrative from the accumulated history."""
+    api_key = get_api_key()
+    if not api_key or anthropic is None:
+        return ""
+    summary_prompt = (
+        f"You have just completed another period in the founding of Singapore "
+        f"({period_label(st.session_state.turn - 1)} to "
+        f"{period_label(st.session_state.turn - 1)}). "
+        "Write a comprehensive Year in Review — a detailed, reflective account of "
+        "everything that unfolded across the turns just completed: the key decisions "
+        "Raffles made, how events played out, the turning points and close calls, "
+        "how the settlement's stats shifted and why, and what trajectory the settlement "
+        "is on heading into the next period. Be specific — name the people, ships, "
+        "factions, and events that featured. Address Raffles as 'you', in the same "
+        "evocative, period-appropriate tone as the game narrative. 4–6 paragraphs."
+    )
+    try:
+        client = anthropic.Anthropic(api_key=api_key)
+        resp = client.messages.create(
+            model=MODEL,
+            max_tokens=1500,
+            system=SYSTEM_PROMPT,
+            messages=st.session_state.messages + [
+                {"role": "user", "content": summary_prompt}
+            ],
+        )
+        return _response_text(resp) or ""
+    except Exception as e:
+        st.session_state.error = f"Year-in-Review error: {e}"
+        return ""
+
+
+def _compress_messages(summary_text: str) -> None:
+    """Replace the last ANNUAL_SUMMARY_TURNS turn-pairs with a single summary message."""
+    messages = st.session_state.get("messages", [])
+    keep = max(0, len(messages) - ANNUAL_SUMMARY_TURNS * 2)
+    compressed = {
+        "role": "assistant",
+        "content": (
+            f"[YEAR-IN-REVIEW — through {period_label(st.session_state.turn - 1)}]\n\n"
+            f"{summary_text}"
+        ),
+    }
+    st.session_state.messages = messages[:keep] + [compressed]
 
 
 def apply_result(result: dict, player_action: str) -> None:
@@ -657,6 +729,14 @@ def take_turn(player_action: str) -> None:
         result = call_engine(player_action)
     if result:
         apply_result(result, player_action)
+        if (not st.session_state.game_over
+                and st.session_state.turn % ANNUAL_SUMMARY_TURNS == 0):
+            with st.spinner("Composing your Year in Review..."):
+                summary = generate_annual_summary()
+            if summary:
+                _compress_messages(summary)
+                st.session_state.annual_summary = summary
+                st.session_state.awaiting_annual_summary = True
 
 
 # --------------------------------------------------------------------------- #
@@ -677,6 +757,9 @@ def init_state() -> None:
     st.session_state.game_won = False
     st.session_state.last_narrative = ""
     st.session_state.choices = []
+    st.session_state.messages = []
+    st.session_state.annual_summary = None
+    st.session_state.awaiting_annual_summary = False
     st.session_state.narrative = (
         "**29 January 1819.** The brig *Indiana* rides at anchor off the mouth "
         "of the Singapore River. Ashore lie mangrove, jungle, and a small "
@@ -821,6 +904,15 @@ def render_play_area() -> None:
     if st.session_state.error:
         st.error(st.session_state.error)
 
+    if st.session_state.get("awaiting_annual_summary"):
+        st.subheader("Year in Review")
+        st.info(st.session_state.annual_summary)
+        if st.button("Continue to next period →", type="primary"):
+            st.session_state.annual_summary = None
+            st.session_state.awaiting_annual_summary = False
+            st.rerun()
+        return
+
     st.subheader("Your decision")
     # AI-generated choices as buttons.
     for i, choice in enumerate(st.session_state.choices):
@@ -879,6 +971,10 @@ def render_save_load() -> None:
                         for k in _SAVE_KEYS:
                             st.session_state[k] = payload[k]
                         st.session_state.error = None
+                        # Reset conversation history — the next turn re-seeds from the save summary.
+                        st.session_state.messages = []
+                        st.session_state.annual_summary = None
+                        st.session_state.awaiting_annual_summary = False
                         st.rerun()
 
 
