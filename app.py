@@ -12,6 +12,7 @@ Requires:  ANTHROPIC_API_KEY (api_key.txt file, st.secrets, or env var)
 
 from __future__ import annotations
 
+import base64
 import json
 import random
 
@@ -129,6 +130,7 @@ CUSTOM_ACTION_PLACEHOLDERS = [
 
 START_YEAR, START_MONTH = 1819, 1
 MONTHS_PER_TURN = 2  # Each turn advances time by this many months.
+CHRONICLE_CONTEXT_TURNS = 5  # Log summaries sent to AI as recent history context.
 MONTH_NAMES = [
     "January", "February", "March", "April", "May", "June",
     "July", "August", "September", "October", "November", "December",
@@ -363,10 +365,16 @@ def build_prompt(player_action: str) -> str:
         f"PLAYER ACTION FOR THIS PERIOD: {player_action}"
     )
     # Keep the prior narrative as light context (trimmed) for continuity.
+    recent = st.session_state.get("log", [])[-CHRONICLE_CONTEXT_TURNS:]
+    chronicle_block = ""
+    if recent:
+        lines = "\n".join(f"- {e['date']}: {e['summary']}" for e in recent)
+        chronicle_block = f"RECENT CHRONICLE (last {len(recent)} periods):\n{lines}\n\n"
+
     history = st.session_state.get("last_narrative", "")
     if history:
         state_block = f"PREVIOUS SITUATION:\n{history}\n\n{state_block}"
-    return state_block
+    return f"{chronicle_block}{state_block}"
 
 
 def _parse_json(text: str) -> dict | None:
@@ -570,6 +578,31 @@ def init_state() -> None:
     ]
 
 
+_SAVE_KEYS = [
+    "stats", "deltas", "turn", "log",
+    "narrative", "last_narrative", "choices",
+    "game_over", "game_over_msg",
+]
+
+
+def encode_save() -> str:
+    payload: dict = {"version": 1}
+    for k in _SAVE_KEYS:
+        payload[k] = st.session_state.get(k)
+    return "LC1819:" + base64.b64encode(json.dumps(payload).encode()).decode()
+
+
+def decode_save(text: str) -> dict | None:
+    try:
+        encoded = text.strip()
+        if not encoded.startswith("LC1819:"):
+            return None
+        raw = base64.b64decode(encoded[7:]).decode()
+        return json.loads(raw)
+    except Exception:
+        return None
+
+
 # --------------------------------------------------------------------------- #
 # UI
 # --------------------------------------------------------------------------- #
@@ -690,11 +723,37 @@ def render_play_area() -> None:
         st.rerun()
 
 
+def render_save_load() -> None:
+    with st.expander("💾 Save / Load Game"):
+        save_tab, load_tab = st.tabs(["Save", "Load"])
+
+        with save_tab:
+            st.caption("Copy this code to save your current game state.")
+            st.code(encode_save(), language=None)
+
+        with load_tab:
+            st.caption("Paste a save code below and click Resume.")
+            paste = st.text_area("Save code", height=80, key="_load_paste", label_visibility="collapsed")
+            if st.button("Resume from save", key="_load_btn"):
+                payload = decode_save(paste)
+                if payload is None:
+                    st.error("Invalid save code — make sure you copied the full LC1819:… string.")
+                else:
+                    missing = [k for k in _SAVE_KEYS if k not in payload]
+                    if missing:
+                        st.error(f"Save code is missing fields: {', '.join(missing)}")
+                    else:
+                        for k in _SAVE_KEYS:
+                            st.session_state[k] = payload[k]
+                        st.session_state.error = None
+                        st.rerun()
+
+
 def main() -> None:
     st.set_page_config(page_title="Lion City 1819", page_icon="🦁", layout="wide")
     init_state()
 
-    st.title("🦁 Lion City 1819")
+    st.title("Lion City 1819")
     st.caption("A historical survival simulation · Sir Stamford Raffles & the "
                "founding of Singapore")
 
@@ -706,6 +765,8 @@ def main() -> None:
     else:
         render_play_area()
         render_chronicle()
+
+    render_save_load()
 
 
 if __name__ == "__main__":
