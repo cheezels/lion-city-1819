@@ -31,10 +31,7 @@ except ImportError:  # pragma: no cover
 # --- Anthropic API key ----------------------------------------------------- #
 # The key lives in a separate, git-ignored file so it is never committed.
 # Create a plain-text file named `api_key.txt` next to app.py containing only
-# your key (looks like "sk-ant-..."). Get a key at
-# https://console.anthropic.com/
-# Alternatively use .streamlit/secrets.toml or the ANTHROPIC_API_KEY env var.
-API_KEY_FILE = "api_key.txt"
+# your key
 
 # Anthropic's most capable model. Alternatives you can swap in:
 # "claude-sonnet-4-6" (faster/cheaper), "claude-haiku-4-5" (fastest).
