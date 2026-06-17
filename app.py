@@ -146,6 +146,40 @@ MONTH_NAMES = [
     "July", "August", "September", "October", "November", "December",
 ]
 
+# Monsoon season definitions keyed by season name.
+# Months are 0-indexed (0=January). Season is a pure function of turn number.
+MONSOON_SEASONS = {
+    "northeast": {
+        "months": {10, 11, 0, 1, 2},   # November–March
+        "label": "Northeast Monsoon",
+        "treasury_delta": -3,
+        "description": (
+            "The northeast monsoon drives Chinese junks south from Canton and Amoy. "
+            "Seas run rough; Dutch frigate movements out of Batavia are constrained "
+            "by the weather."
+        ),
+    },
+    "southwest": {
+        "months": {4, 5, 6, 7, 8},     # May–September
+        "label": "Southwest Monsoon",
+        "treasury_delta": 2,
+        "description": (
+            "The southwest monsoon fills the Bugis proas' sails. The Archipelago "
+            "trade routes open wide; this is the prime season for maritime "
+            "negotiation."
+        ),
+    },
+    "intermonsoon": {
+        "months": {3, 9},              # April, October
+        "label": "Intermonsoon",
+        "treasury_delta": 0,
+        "description": (
+            "Between the monsoons the seas lie fickle. Traders of all nations "
+            "watch the skies and delay their departures."
+        ),
+    },
+}
+
 # Game-over conditions: (metric, comparison, threshold, message)
 LOSE_CONDITIONS = [
     ("treasury", "<=", 0,
@@ -198,6 +232,18 @@ disease, piracy in the Straits and Riau archipelago, gambier and pepper \
 plantations, opium and gambling tax farms as revenue.
 - Tone: grounded, evocative, period-appropriate. No anachronisms (no modern \
 technology, slang, or 20th-century concepts). Narration 3–5 short paragraphs.
+
+MONSOON SEASONS: Each turn's prompt includes a SEASON line naming the current \
+monsoon. Use it to shape the narrative: during the Northeast Monsoon \
+(November–March) Chinese junks arrive from Canton and Amoy, seas run rough, \
+Dutch frigate sorties from Batavia are constrained, and treasury upkeep rises \
+(the code already applies a passive drain of −3). During the Southwest Monsoon \
+(May–September) Bugis proas crowd the anchorage, Archipelago trade opens wide, \
+and the season's commerce adds a modest treasury benefit (+2 is already applied). \
+During the Intermonsoon (April, October) the weather is unsettled and no faction \
+has a seasonal advantage. Let the season inform which traders appear in the roads, \
+what Dutch naval actions are plausible, and the general rhythm of life in the \
+settlement — but do not override the player's chosen action.
 
 OUTPUT: Respond with a single JSON object matching the required schema. \
 Never reply in plain prose and never wrap the JSON in markdown fences.
@@ -430,6 +476,21 @@ def period_label(turn: int) -> str:
     return f"{start_month} {start_year} – {end_month} {end_year}"
 
 
+def get_monsoon(turn: int) -> dict:
+    """Return the monsoon season dict for the given turn number."""
+    month_idx = (START_MONTH - 1 + turn * MONTHS_PER_TURN) % 12
+    for season in MONSOON_SEASONS.values():
+        if month_idx in season["months"]:
+            return season
+    return MONSOON_SEASONS["intermonsoon"]
+
+
+def _monsoon_block(turn: int) -> str:
+    """Return a formatted season context block for injection into the AI prompt."""
+    s = get_monsoon(turn)
+    return f"SEASON: {s['label']} — {s['description']}\n\n"
+
+
 def check_game_over() -> str | None:
     s = st.session_state.stats
     if (s["settlement_progress"] >= 90
@@ -479,7 +540,8 @@ def build_prompt(player_action: str) -> str:
         state_block = f"PREVIOUS SITUATION:\n{history}\n\n{state_block}"
     events_block = _due_events_block(st.session_state.turn)
     char_block = _character_dispositions_block()
-    return f"{chronicle_block}{events_block}{char_block}{state_block}"
+    monsoon_block = _monsoon_block(st.session_state.turn)
+    return f"{chronicle_block}{events_block}{char_block}{monsoon_block}{state_block}"
 
 
 def _due_events_block(current_turn: int) -> str:
@@ -623,6 +685,7 @@ def call_engine(player_action: str) -> dict | None:
         else:
             events_block = _due_events_block(st.session_state.turn)
             char_block = _character_dispositions_block()
+            monsoon_block = _monsoon_block(st.session_state.turn)
             user_content = (
                 f"CURRENT PERIOD ({MONTHS_PER_TURN} months): "
                 f"{period_label(st.session_state.turn)}\n"
@@ -633,6 +696,7 @@ def call_engine(player_action: str) -> dict | None:
                 f"Settlement Progress={st.session_state.stats['settlement_progress']}\n\n"
                 f"{events_block}"
                 f"{char_block}"
+                f"{monsoon_block}"
                 f"PLAYER ACTION FOR THIS PERIOD: {player_action}"
             )
         messages = history + [{"role": "user", "content": user_content}]
@@ -735,6 +799,11 @@ def apply_result(result: dict, player_action: str) -> None:
         st.session_state.stats[key] = clamp(
             st.session_state.stats[key] + delta
         )
+    # Apply the passive monsoon treasury pressure independent of AI deltas.
+    monsoon = get_monsoon(st.session_state.turn)
+    st.session_state.stats["treasury"] = clamp(
+        st.session_state.stats["treasury"] + monsoon["treasury_delta"]
+    )
     # Record the actual visible movement after clamping — this is what the
     # bars show, so the displayed change always matches the displayed value.
     st.session_state.deltas = {
@@ -1017,7 +1086,10 @@ def render_game_over() -> None:
 
 
 def render_play_area() -> None:
-    st.caption(f"🗓️ {period_label(st.session_state.turn)}  ·  Singapore Settlement")
+    st.caption(
+        f"🗓️ {period_label(st.session_state.turn)}  ·  "
+        f"{get_monsoon(st.session_state.turn)['label']}  ·  Singapore Settlement"
+    )
     st.markdown(st.session_state.narrative)
     st.divider()
 
