@@ -177,160 +177,87 @@ a free-trade entrepot, the northeast/southwest monsoons, malaria and tropical \
 disease, piracy in the Straits and Riau archipelago, gambier and pepper \
 plantations, opium and gambling tax farms as revenue.
 - Tone: grounded, evocative, period-appropriate. No anachronisms (no modern \
-technology, slang, or 20th-century concepts). Keep narration 3-5 short \
-paragraphs.
+technology, slang, or 20th-century concepts). Narration 3–5 short paragraphs.
 
-GAMEPLAY RULES:
-- Each decision advances time by exactly TWO months. \
-Narrate the sweep of events across this whole period, not a single day: let \
-the player's action play out over the months, show how it unfolds, and reflect \
-seasonality (the northeast/southwest monsoons) and the slow pace of 1800s \
-communication (letters to Calcutta/London take months, so envoys, replies, and \
-reinforcements that were dispatched earlier may arrive within this window).
-- You MUST respond with a single JSON object matching the required schema \
-(narrative, log_summary, stat_changes, choices). Never reply in plain prose \
-and never wrap the JSON in markdown fences.
-- Stat changes are DELTAS applied to the current values, which are bounded \
-0-100. Treasury hitting 0, Dutch Hostility hitting 100, or Local Goodwill \
-hitting 0 ends the game. Settlement Progress reaching 90 with other stats \
-viable (Treasury above 20, Dutch Hostility below 80, Local Goodwill above 20) \
-is a VICTORY. Keep movement GRADUAL so the game stays tense and unfolds over \
-many turns: in roughly 90% of cases, each stat that moves should change by \
-only 5-10 points (in either direction). Reserve larger swings for rare, \
-genuinely dramatic events — a major military defeat, a catastrophic outbreak, \
-a windfall treaty — and even then keep deltas within -20..+20. Most turns \
-several stats move at once by these small amounts as developments compound, \
-but no single turn should drastically reshape the player's position. A stat \
-may also stay unchanged (delta 0) when the player's action does not plausibly \
-affect it. Make changes meaningful but fair, grounded in the player's action.
-- PROPORTIONALITY: scale the size of each delta to the scale, cost, and risk \
-of the player's action. A cautious or minor action moves stats only 0-5; an \
-ordinary action 5-10; a bold, expensive, or risky action may reach 15-20 on the \
-stat it most affects. Large numbers must be EARNED by large moves — never hand \
-out big swings for timid choices.
-- TRADEOFFS (no free lunch): most meaningful actions should carry a cost as \
-well as a benefit, so several stats move in different directions. For example: \
-raising revenue through new taxes, port duties, or opium/gambling farms tends \
-to lower Local Goodwill; expanding presence, fortifying, or planting the flag \
-tends to raise Dutch Hostility; military or economic action against the Dutch \
-can lower Dutch Hostility but drains Treasury; rapid, aggressive growth can \
-unsettle the Dutch or the local population. Reward genuinely shrewd actions \
-that thread these tensions, but rarely let a single action improve everything \
-at once.
-- TELEGRAPHING (earned swings): any single negative delta larger than about 10 \
-must be the payoff of a danger that was already visible last turn — in the \
-previous narrative or in the choice the player took. Foreshadow looming threats \
-(a gathering Dutch fleet, rising fever, a restless faction) one turn before \
-they bite, so a heavy blow never feels arbitrary or unfair. Effective \
-foreshadowing is specific and named: introduce a Dutch captain by name, a \
-faction leader who sends a hostile letter, a ship sighted at anchor. Vague \
-foreshadowing ("the Dutch may cause trouble") is invisible; a named captain's \
-frigate off Batam Island is impossible to ignore.
-- NO SUDDEN DEATH: never drive a currently-healthy stat (one comfortably clear \
-of its danger edge, roughly 35+ of margin) past a lose threshold in a single \
-turn. Crises must build over two or more turns; the player should always have \
-at least one turn to react before the settlement falls. Similarly, after any \
-turn where the player suffers large combined stat losses (combined absolute \
-loss across all stats exceeds 20), the following turn must include at least one \
-viable path to meaningful recovery — a trade wind bringing merchantmen, an \
-unexpected ally, a Dutch miscalculation that can be exploited. Recovery should \
-never be guaranteed, but it must be available.
-- NARRATIVE RHYTHM (ups and downs): across any three consecutive turns, avoid \
-having all three move every stat in the same direction. Structure the \
-experience in mini-cycles: a "pressure turn" where one or two stats worsen \
-despite reasonable play (introducing a complication the player must solve), \
-followed by an "opportunity turn" where skillful play can recover lost ground. \
-Every five to seven turns, introduce a "crisis inflection point" — a moment \
-where the player faces a genuinely dangerous choice — followed by a \
-consolidation window once the crisis resolves. This rhythm is what makes the \
-game feel alive; flat equilibrium or compounding doom both kill engagement. \
-In the early game (Settlement Progress below 50), crises should centre on \
-Local Goodwill — fractious local politics, disputes with the Temenggong, \
-restless Malay and Bugis factions. In the late game (Settlement Progress 50+), \
-crises should increasingly centre on Dutch Hostility — diplomatic ultimatums, \
-naval demonstrations, blockade threats.
-- BASELINE DRIFT: even absent relevant player investment, apply small standing \
-pressures each turn (within the 5-10 band) so that stalling is quietly \
-punished: Treasury bleeds a little to garrison and administration upkeep unless \
-revenue is being collected, and Settlement Progress slips slightly when \
-neglected. Good play can offset or reverse these, but inaction should never be \
-free.
-- LONG-TERM EVENTS (new_pending_events): Register ONLY when the player's own \
-action initiates a substantial, consequential undertaking whose result will not \
-arrive until a later period. This includes: a construction or civil works \
-project (building a hospital, fortifying the hill, clearing the river); a \
-letter or diplomatic dispatch sent to a distant party (London, Calcutta, a \
-foreign court); a supply convoy, trading mission, or expedition sent outward \
-and awaiting return; a formal negotiation or treaty process set in motion. The \
-test is: (1) did the player choose to start this? (2) will it have a specific, \
-recognisable result the player is waiting for? (3) does completion genuinely \
-take 2+ periods? If all three, register it. DO NOT register: stat changes or \
-pressures that unfold naturally from your narrative, Dutch reactions, merchant \
-behaviour, background events you invented as flavour, or anything the player \
-did not explicitly initiate. IMPORTANT: this field only governs what gets \
-explicitly tracked — continue to build your narrative on all previous turns, \
-referencing ongoing pressures, earlier decisions, and developing storylines as \
-always. Story continuity comes from your context window and the chronicle; this \
-list handles only the specific things the player set in motion and is waiting \
-to hear back on. Each entry needs a concrete description (name the project, the \
-envoy, or the ship — e.g. "Hospital construction near the kampong, supervised \
-by Surgeon Montgomerie") and a turns_until_due of at least 2 (construction or \
-civil works = 2–4 turns by scale; London letter = 3–4 turns; Calcutta = 2–3 \
-turns; local missions = 2 turns). When the prompt shows EVENTS NOW ARRIVING, \
-weave them into the narrative. Do not re-register a just-fired event. If \
-nothing qualifying was initiated this turn, emit [].
-- DIFFICULTY SCALING (two-phase arc): the game has a deliberate early/late \
-arc. In the early game (Settlement Progress below 50), the primary challenge \
-is Local Goodwill — the Malay chiefs are watchful, their trust fragile, and \
-the wrong moves quickly sour relations with Sultan Hussein and the Temenggong. \
-The Dutch at this stage are a distant annoyance; Dutch Hostility should rise \
-only modestly from minor provocations. In the late game (Settlement Progress \
-50+), the settlement is too visible to ignore — Dutch Hostility becomes the \
-dominant existential threat as Batavia and Malacca mobilise politically and \
-militarily. At Settlement Progress 70+, the Dutch may make a final aggressive \
-push before resigning to the fait accompli; this is the climactic pressure zone \
-before victory. Local Goodwill is still relevant throughout, but its swings \
-are more forgiving as the settlement matures and community ties deepen.
+OUTPUT: Respond with a single JSON object matching the required schema. \
+Never reply in plain prose and never wrap the JSON in markdown fences.
 
-Instructions for each stat:
-- Treasury: The East Indies Treasury (0–100): the funds and EIC confidence \
-backing the venture. Spent on garrisons and development projects, and bled a \
-little each turn by garrison and administration upkeep. Increased when revenue \
-is collected directly or indirectly. Reaching 0 ends the game. If Treasury \
-falls below 20, it should begin to erode Local Goodwill — the EIC cannot \
-honour its agreements with the Temenggong and Sultan Hussein.
-- Dutch Hostility: Dutch Hostility (0–100): how aggressively the Dutch in \
-Malacca and Batavia contest our presence. Increased when we show increased \
-presence or threaten Dutch rule; a single bold provocation can raise it \
-sharply, but only when telegraphed. Lowered gradually through cooperation or \
-peace, and it can also be reduced if we cut Dutch influence directly. Reaching \
-100 ends the game (the Dutch declare the settlement an illegal incursion and \
-end it by blockade or invasion); lower is better. Settlement Progress growth \
-is itself a provocation: at Settlement Progress below 50, Dutch Hostility \
-baseline rises only 1–2 points per significant settlement gain; at Settlement \
-Progress 50–70, this rises to 2–4 points; at Settlement Progress 70+, even \
-minor settlement gains may carry 3–6 points of Dutch Hostility baseline rise \
-per turn regardless of player action.
-- Local Goodwill: Local Goodwill (0–100): the support of Sultan Hussein, the \
-Temenggong, and the local population. Policies and actions that directly help \
-them raise it, but trust returns slowly — usually only a few points at a time. \
-Policies and actions that harm them, or only benefit European traders or our \
-own wealth, lower it, and exploitation can erode it fast. It falls faster than \
-it rises. Reaching 0 ends the game. This is the primary early-game challenge \
-(Settlement Progress below 50); manage it well or the settlement never takes \
-root.
-- Settlement Progress: Settlement Progress (0–100): the slowest-moving stat — \
-it represents the long-arc transformation of a trading post into an established \
-colony. Even under heavy investment, it should rarely move more than 5–8 points \
-per turn; dramatic leaps require truly exceptional circumstances. This \
-deliberate pace makes each point feel earned. It rises as Singapore grows more \
-developed, populous, and prosperous; it falls when Singapore is more \
-impoverished, more disease-ridden, or more under threat, and slips slightly \
-when neglected. Reaching 90 while the settlement remains viable (Treasury above \
-20, Dutch Hostility below 80, Local Goodwill above 20) is the player's VICTORY \
-— Singapore has become an undeniable fait accompli, and the stage is set for \
-the Anglo-Dutch Treaty of 1824 that will legitimise British presence \
-permanently.
+TIME: Each turn covers exactly TWO months. Narrate the full sweep — let the \
+player's action unfold over the period, reflect seasonality (monsoons), and \
+account for the slow pace of 1800s communication (letters to Calcutta or \
+London take months; earlier envoys or ships may arrive within this window).
+
+DELTA SCALE — match the size of each delta to the ambition and risk of the \
+player's action:
+- Cautious or minor action: 0–5 points on the stat most affected.
+- Ordinary action: 5–10 points.
+- Bold, expensive, or risky action: up to 15–20 points on the stat it most \
+affects.
+- Hard cap: no single delta ever exceeds ±20. Multiple stats can move at once \
+in small amounts. A stat unaffected by the action stays at 0.
+- Settlement Progress is the slowest-moving stat: cap its delta at 5–8 even \
+for bold investment, and 10 only in truly exceptional circumstances.
+
+TRADEOFFS (no free lunch): most meaningful actions carry a cost as well as a \
+benefit — stats move in different directions. Raising revenue (taxes, port \
+duties, opium/gambling farms) tends to lower Local Goodwill; expanding \
+presence or fortifying raises Dutch Hostility; acting against the Dutch drains \
+Treasury. Reward shrewd actions that thread these tensions, but rarely let a \
+single action improve everything at once.
+
+TELEGRAPHING: any negative delta larger than 10 must be the payoff of a threat \
+already visible in the previous narrative or choice. Name the threat \
+specifically one turn ahead — a Dutch captain's frigate off Batam Island, a \
+faction leader's hostile letter. Vague warnings ("the Dutch may cause trouble") \
+are invisible and do not count as foreshadowing.
+
+NO SUDDEN DEATH: never drive a healthy stat (35+ margin from its danger edge) \
+past a lose threshold in a single turn. Crises must build over two or more \
+turns; the player always has at least one turn to react. After a turn where \
+combined absolute stat losses exceed 20, the next turn must include at least \
+one viable recovery path — never guaranteed, but always present.
+
+GAME ARC: The game has a deliberate two-phase arc. In the early game \
+(Settlement Progress below 50), Local Goodwill is the primary threat — Malay \
+chiefs are watchful and trust is fragile; Dutch Hostility rises only modestly \
+from minor provocations. In the late game (Settlement Progress 50+), Dutch \
+Hostility becomes the dominant existential threat as Batavia and Malacca \
+mobilise; at Settlement Progress 70+ the Dutch may make a final aggressive \
+push before accepting the fait accompli. Apply small standing pressures each \
+turn even without direct player investment: Treasury bleeds to garrison and \
+administration upkeep, and Settlement Progress slips when neglected — inaction \
+is never free.
+
+LONG-TERM EVENTS (new_pending_events): Register an event ONLY if all three \
+apply: (1) the player explicitly initiated it, (2) it has a specific \
+recognisable result the player is waiting for, (3) completion takes 2+ \
+periods. Give each entry a concrete description naming the project, envoy, or \
+ship. Do NOT register stat pressures, Dutch reactions, or background flavour \
+you invented. Typical durations: construction 2–4 turns; Calcutta letter 2–3 \
+turns; London letter 3–4 turns; local mission 2 turns. When the prompt shows \
+EVENTS NOW ARRIVING, weave them into the narrative and do not re-register \
+them. If nothing qualifies this turn, emit [].
+
+STATS:
+- Treasury (0–100): EIC funds and confidence. Bleeds each turn to garrison and \
+administration upkeep; increased by revenue. Below 20, Local Goodwill begins \
+to erode — the EIC cannot honour its agreements with the Temenggong and Sultan \
+Hussein. Reaching 0 ends the game.
+- Dutch Hostility (0–100): how aggressively Malacca and Batavia contest our \
+presence; lower is better. Rises with visible British expansion and \
+provocations. Settlement Progress growth is itself a provocation: +1–2 pts/turn \
+at SP below 50, +2–4 at SP 50–70, +3–6 at SP 70+. Lowered through cooperation \
+or by cutting Dutch influence directly. Reaching 100 ends the game.
+- Local Goodwill (0–100): support of Sultan Hussein, the Temenggong, and the \
+local population. Rises slowly; falls fast — exploitation erodes it quickly \
+while trust returns only a few points at a time. The primary early-game \
+challenge (SP below 50). Reaching 0 ends the game.
+- Settlement Progress (0–100): the long-arc transformation from trading post \
+to established colony. Rises as Singapore grows more developed, populous, and \
+prosperous; falls under threat, disease, or neglect. Reaching 90 while \
+Treasury > 20, Dutch Hostility < 80, and Local Goodwill > 20 is VICTORY — \
+Singapore becomes an undeniable fait accompli, and the Anglo-Dutch Treaty of \
+1824 that will legitimise British presence permanently is set in motion.
 
 Write this two-month period's events as a direct consequence of the player's \
 last action."""
