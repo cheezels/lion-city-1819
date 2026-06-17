@@ -1027,11 +1027,11 @@ def render_pending_events() -> None:
         return
     current_turn = st.session_state.turn
     with st.expander("In Motion", expanded=False):
-        st.caption("Dispatches and events now underway — each will arrive in the indicated periods.")
+        st.caption("Dispatches and events now underway.")
         for ev in events:
-            turns_left = ev["due_turn"] - current_turn
-            label = "period" if turns_left == 1 else "periods"
-            st.markdown(f"- {ev['description']} *(~{turns_left} {label})*")
+            turns_left = max(1, ev["due_turn"] - current_turn)
+            label = "turn" if turns_left == 1 else "turns"
+            st.markdown(f"- {ev['description']} *(expires in {turns_left} {label})*")
 
 
 def render_save_load() -> None:
