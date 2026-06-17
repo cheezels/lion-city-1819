@@ -104,6 +104,16 @@ METRIC_HELP = {
     ),
 }
 
+# Recurring NPCs anchored to the stat they most influence.
+# Drives character disposition tracking, AI prompt context, and metric tooltips.
+CHARACTERS = [
+    {"name": "Sultan Hussein Shah",      "role": "Sultan of Johor",           "stat": "local_goodwill"},
+    {"name": "Temenggong Abdul Rahman",  "role": "Local Chief",               "stat": "local_goodwill"},
+    {"name": "Bugis Trader Community",   "role": "Maritime Merchant Faction", "stat": "local_goodwill"},
+    {"name": "Chinese Trader Community", "role": "Merchant & Labour Faction", "stat": "local_goodwill"},
+    {"name": "The Dutch",                "role": "Colonial Rival",            "stat": "dutch_hostility"},
+]
+
 # Rotating placeholders for the free-form action box. One is chosen at random
 # per turn (seeded by turn number so it stays stable across Streamlit reruns).
 CUSTOM_ACTION_PLACEHOLDERS = [
@@ -169,9 +179,21 @@ early colonial Singapore. The player is Sir Thomas Stamford Raffles, acting for 
 the British East India Company (EIC), beginning January 1819.
 
 HISTORICAL GROUNDING — stay faithful to the period and place:
-- Key figures: Sultan Hussein Shah of Johor, the Temenggong Abdul Rahman, \
-Major-General William Farquhar (first Resident & Commandant), the Dutch in \
-Malacca and Batavia, the Bugis and Chinese trader communities.
+- Key figures (address them by name, not by faction label alone):
+  • William Farquhar (Resident & Commandant): pragmatic, locally respected, \
+loyal to Raffles.
+  • Sultan Hussein Shah (Sultan of Johor): cautious and legitimacy-starved; \
+conflicted between British patronage and Malay pride.
+  • Temenggong Abdul Rahman: entrepreneurial and comfortable with British \
+presence, but opportunistic.
+  • The Dutch (Malacca and Batavia): hostile through proxies and Riau allies; \
+applies diplomatic pressure before military action.
+  • Bugis Trader Community: fiercely independent maritime traders; loyalty \
+hinges on free trade — any hint of monopoly or preferential tariffs drives \
+them away.
+  • Chinese Trader Community: pragmatic settlers and merchants; primary concern \
+is port safety and security — piracy, disorder, and instability erode their \
+confidence fastest.
 - Real conditions: the Anglo-Dutch rivalry over the East Indies, the value of \
 a free-trade entrepot, the northeast/southwest monsoons, malaria and tropical \
 disease, piracy in the Straits and Riau archipelago, gambier and pepper \
@@ -237,6 +259,18 @@ you invented. Typical durations: construction 2–4 turns; Calcutta letter 2–3
 turns; London letter 3–4 turns; local mission 2 turns. When the prompt shows \
 EVENTS NOW ARRIVING, weave them into the narrative and do not re-register \
 them. If nothing qualifies this turn, emit [].
+
+CHARACTER DISPOSITIONS: Each turn you receive the current disposition of key \
+characters toward the settlement (-100 hostile to +100 allied) under \
+"CHARACTER DISPOSITIONS". In your response, emit character_updates only for \
+characters whose disposition meaningfully changed this turn (delta -30 to +30). \
+Emit {} if none changed. Disposition shapes narrative behavior:
+- Below -50: the character is actively obstructive (Sultan Hussein threatens \
+to void treaty clauses, Bugis traders relocate their fleets, the Dutch \
+accelerate pressure).
+- Above +70: occasional unsolicited favorable outcomes (Farquhar completes \
+works ahead of schedule, Temenggong delivers intelligence, Bugis captains warn \
+of approaching threats, Chinese merchants extend credit).
 
 STATS:
 - Treasury (0–100): EIC funds and confidence. Bleeds each turn to garrison and \
@@ -311,8 +345,26 @@ RESPONSE_SCHEMA = {
                 "additionalProperties": False,
             },
         },
+        "character_updates": {
+            "type": "object",
+            "description": (
+                "Disposition delta for characters meaningfully affected this turn "
+                "(range -30 to +30 per character). Emit {} if no character's "
+                "disposition changed this turn."
+            ),
+            "properties": {
+                "Sultan Hussein Shah":      {"type": "integer"},
+                "Temenggong Abdul Rahman":  {"type": "integer"},
+                "Bugis Trader Community":   {"type": "integer"},
+                "Chinese Trader Community": {"type": "integer"},
+                "The Dutch":               {"type": "integer"},
+            },
+            "required": [],
+            "additionalProperties": False,
+        },
     },
-    "required": ["narrative", "log_summary", "stat_changes", "choices", "new_pending_events"],
+    "required": ["narrative", "log_summary", "stat_changes", "choices",
+                 "new_pending_events", "character_updates"],
     "additionalProperties": False,
 }
 
@@ -385,6 +437,18 @@ def check_game_over() -> str | None:
     return None
 
 
+def _character_dispositions_block() -> str:
+    """Return a formatted block of current character dispositions for the AI prompt."""
+    dispositions = st.session_state.get("character_dispositions", {})
+    if not dispositions:
+        return ""
+    lines = "\n".join(
+        f"  {c['name']}: {dispositions.get(c['name'], 0):+d}"
+        for c in CHARACTERS
+    )
+    return f"CHARACTER DISPOSITIONS (-100 hostile to +100 allied):\n{lines}\n\n"
+
+
 def build_prompt(player_action: str) -> str:
     """Construct the turn prompt from running history + current state + action."""
     s = st.session_state.stats
@@ -407,7 +471,8 @@ def build_prompt(player_action: str) -> str:
     if history:
         state_block = f"PREVIOUS SITUATION:\n{history}\n\n{state_block}"
     events_block = _due_events_block(st.session_state.turn)
-    return f"{chronicle_block}{events_block}{state_block}"
+    char_block = _character_dispositions_block()
+    return f"{chronicle_block}{events_block}{char_block}{state_block}"
 
 
 def _due_events_block(current_turn: int) -> str:
@@ -487,12 +552,24 @@ def _validate(result: dict | None) -> dict | None:
                 "turns_until_due": max(1, ev["turns_until_due"]),
             })
 
+    raw_char_updates = result.get("character_updates", {})
+    char_updates = {}
+    if isinstance(raw_char_updates, dict):
+        valid_names = {c["name"] for c in CHARACTERS}
+        for name, delta in raw_char_updates.items():
+            if name in valid_names:
+                try:
+                    char_updates[name] = max(-30, min(30, int(delta)))
+                except (TypeError, ValueError):
+                    pass
+
     return {
         "narrative": narrative.strip(),
         "log_summary": str(result.get("log_summary", "")).strip(),
         "stat_changes": stat_changes,
         "choices": choices[:3],
         "new_pending_events": pending_events_out,
+        "character_updates": char_updates,
     }
 
 
@@ -538,6 +615,7 @@ def call_engine(player_action: str) -> dict | None:
             user_content = build_prompt(player_action) # Builds fresh history for save loads
         else:
             events_block = _due_events_block(st.session_state.turn)
+            char_block = _character_dispositions_block()
             user_content = (
                 f"CURRENT PERIOD ({MONTHS_PER_TURN} months): "
                 f"{period_label(st.session_state.turn)}\n"
@@ -547,6 +625,7 @@ def call_engine(player_action: str) -> dict | None:
                 f"Local Goodwill={st.session_state.stats['local_goodwill']}, "
                 f"Settlement Progress={st.session_state.stats['settlement_progress']}\n\n"
                 f"{events_block}"
+                f"{char_block}"
                 f"PLAYER ACTION FOR THIS PERIOD: {player_action}"
             )
         messages = history + [{"role": "user", "content": user_content}]
@@ -670,6 +749,12 @@ def apply_result(result: dict, player_action: str) -> None:
         except (TypeError, KeyError, ValueError):
             pass
     st.session_state.pending_events = st.session_state.pending_events[-10:]  # hard cap
+    char_updates = result.get("character_updates", {})
+    dispositions = st.session_state.get("character_dispositions", {c["name"]: 0 for c in CHARACTERS})
+    for name, delta in char_updates.items():
+        if name in dispositions:
+            dispositions[name] = max(-100, min(100, dispositions[name] + int(delta)))
+    st.session_state.character_dispositions = dispositions
     st.session_state.turn += 1
     st.session_state.narrative = result.get("narrative", "")
     st.session_state.last_narrative = st.session_state.narrative[:1200]
@@ -759,6 +844,7 @@ def init_state() -> None:
     st.session_state.annual_summary = None
     st.session_state.awaiting_annual_summary = False
     st.session_state.pending_events = []
+    st.session_state.character_dispositions = {c["name"]: 0 for c in CHARACTERS}
     st.session_state.narrative = (
         "**29 January 1819.** The brig *Indiana* rides at anchor off the mouth "
         "of the Singapore River. Ashore lie mangrove, jungle, and a small "
@@ -780,7 +866,7 @@ _SAVE_KEYS = [
     "stats", "deltas", "turn", "log",
     "narrative", "last_narrative", "choices",
     "game_over", "game_over_msg", "game_won",
-    "pending_events",
+    "pending_events", "character_dispositions",
 ]
 
 
@@ -837,6 +923,33 @@ def _bar_html(val: int, color: str) -> str:
     )
 
 
+def disposition_label(score: int) -> str:
+    if score >= 60:
+        return "Loyal"
+    if score >= 20:
+        return "Friendly"
+    if score >= -20:
+        return "Neutral"
+    if score >= -60:
+        return "Wary"
+    return "Hostile"
+
+
+def build_metric_help(key: str) -> str:
+    """Combine the stat explanation with current character dispositions for the help tooltip."""
+    base = METRIC_HELP.get(key, "")
+    chars = [c for c in CHARACTERS if c["stat"] == key]
+    if not chars:
+        return base
+    dispositions = st.session_state.get("character_dispositions", {})
+    lines = [
+        f"{c['name']}: {disposition_label(dispositions.get(c['name'], 0))} "
+        f"({dispositions.get(c['name'], 0):+d})"
+        for c in chars
+    ]
+    return base + "\n\nCharacter Relations:\n" + "\n" + "  \n".join(lines)
+
+
 def render_metrics() -> None:
     s = st.session_state.stats
     deltas = st.session_state.get("deltas", {})
@@ -853,7 +966,7 @@ def render_metrics() -> None:
                 delta=delta or None,
                 delta_color=("normal" if METRIC_HIGHER_IS_BETTER[key]
                              else "inverse"),
-                help=METRIC_HELP.get(key, "Change since last turn"),
+                help=build_metric_help(key),
             )
             st.markdown(
                 _bar_html(val, _bar_color(_goodness(key, val))),
@@ -978,6 +1091,7 @@ def render_save_load() -> None:
                     st.error("Invalid save code — make sure you copied the full LC1819:… string.")
                 else:
                     payload.setdefault("pending_events", [])  # backward compat
+                    payload.setdefault("character_dispositions", {c["name"]: 0 for c in CHARACTERS})
                     missing = [k for k in _SAVE_KEYS if k not in payload]
                     if missing:
                         st.error(f"Save code is missing fields: {', '.join(missing)}")
