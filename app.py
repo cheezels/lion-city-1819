@@ -60,7 +60,7 @@ STARTING_STATS = {
     "treasury": 60,
     "dutch_hostility": 30,
     "local_goodwill": 50,
-    "settlement_progress": 10,
+    "settlement_progress": 5,
 }
 
 # Orientation from the player's perspective: True if a higher value is good.
@@ -195,7 +195,7 @@ player's action:
 affects.
 - Hard cap: no single delta ever exceeds ±20. Multiple stats can move at once \
 in small amounts. A stat unaffected by the action stays at 0.
-- Settlement Progress is the slowest-moving stat: cap its delta at 5–8 even \
+- Settlement Progress is the slowest-moving stat: cap its delta at 5–6 even \
 for bold investment, and 10 only in truly exceptional circumstances.
 
 TRADEOFFS (no free lunch): most meaningful actions carry a cost as well as a \
