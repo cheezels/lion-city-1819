@@ -35,6 +35,7 @@ except ImportError:  # pragma: no cover
 
 # Anthropic's most capable model. Alternatives you can swap in:
 # "claude-sonnet-4-6" (faster/cheaper), "claude-haiku-4-5" (fastest).
+API_KEY_FILE = "api_key.txt"
 MODEL = "claude-sonnet-4-6"
 # Headroom so the structured JSON (narrative + 3 choices + stats) is never
 # truncated mid-object — truncated JSON is the main cause of parse failures.
