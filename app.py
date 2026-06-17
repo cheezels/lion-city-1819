@@ -267,20 +267,6 @@ militarily. At Settlement Progress 70+, the Dutch may make a final aggressive \
 push before resigning to the fait accompli; this is the climactic pressure zone \
 before victory. Local Goodwill is still relevant throughout, but its swings \
 are more forgiving as the settlement matures and community ties deepen.
-- CHOICES: offer exactly 3 choices each turn with a clear risk/reward gradient. \
-(1) A conservative option: small, predictable, safe gains with minimal \
-tradeoffs. (2) A moderate option: balanced tradeoffs where some stats rise and \
-others fall, representing a realistic administrative or diplomatic compromise. \
-(3) A bold or creative option: high potential reward on one or two key stats \
-but with meaningful danger on another. At least one choice must directly engage \
-any threat telegraphed in the previous narrative, so the player feels they can \
-respond to what they see coming. Make each option long enough to describe a \
-realistic two-month plan. The player may also type a free-form action; honor \
-it within historical plausibility.
-- Across a two-month span, weave together several developments: introduce \
-historical events, dilemmas, envoys, arriving or departing ships, plantation \
-and trade fortunes, disease, and seasonal hazards, and let them build toward a \
-consequential turning point that keeps the open-ended survival tense.
 
 Instructions for each stat:
 - Treasury: The East Indies Treasury (0–100): the funds and EIC confidence \
