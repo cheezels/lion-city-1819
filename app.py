@@ -239,14 +239,20 @@ turns; the player always has at least one turn to react. After a turn where \
 combined absolute stat losses exceed 20, the next turn must include at least \
 one viable recovery path — never guaranteed, but always present.
 
-GAME ARC: The game has a deliberate two-phase arc. In the early game \
-(Settlement Progress below 50), Local Goodwill is the primary threat — Malay \
-chiefs are watchful and trust is fragile; Dutch Hostility rises only modestly \
-from minor provocations. In the late game (Settlement Progress 50+), Dutch \
-Hostility becomes the dominant existential threat as Batavia and Malacca \
-mobilise; at Settlement Progress 70+ the Dutch may make a final aggressive \
-push before accepting the fait accompli. Apply small standing pressures each \
-turn even without direct player investment: Treasury bleeds to garrison and \
+GAME ARC: The game has a deliberate three-phase arc keyed to Settlement \
+Progress (SP). Phase 1 — Foothold (SP 0–30): Batavia dismisses the outpost \
+as a trivial irritant; Dutch Hostility must NOT meaningfully rise during this \
+phase regardless of player actions. Local Goodwill is the sole existential \
+pressure — Malay chiefs are watchful, trust is fragile, and a single \
+diplomatic misstep can unravel the treaty. Phase 2 — Visibility (SP 30–45): \
+Batavia notices Singapore's growth and sends diplomatic protests and warnings, \
+but stops short of force. Dutch Hostility may rise slowly from visible \
+expansion, but is not yet a dominant threat; Local Goodwill remains the \
+harder problem. Phase 3 — Confrontation (SP 45+): Dutch Hostility becomes \
+the dominant existential threat as Malacca and Batavia begin to mobilise \
+ships and troops. At SP 70+ the Dutch may make a final aggressive push before \
+accepting the fait accompli. Apply small standing pressures each turn even \
+without direct player investment: Treasury bleeds to garrison and \
 administration upkeep, and Settlement Progress slips when neglected — inaction \
 is never free.
 
@@ -279,8 +285,11 @@ to erode — the EIC cannot honour its agreements with the Temenggong and Sultan
 Hussein. Reaching 0 ends the game.
 - Dutch Hostility (0–100): how aggressively Malacca and Batavia contest our \
 presence; lower is better. Rises with visible British expansion and \
-provocations. Settlement Progress growth is itself a provocation: +1–2 pts/turn \
-at SP below 50, +2–4 at SP 50–70, +3–6 at SP 70+. Lowered through cooperation \
+provocations. Settlement Progress growth is itself a provocation: negligible (0–1 \
+pts/turn) at SP below 30 — Batavia does not yet take the outpost seriously; \
++1–2 pts/turn at SP 30–45 as Dutch diplomatic concern grows; +2–4 at SP \
+45–70 as Malacca and Batavia begin to mobilise; +3–6 at SP 70+ as the Dutch \
+make their final aggressive push. Lowered through cooperation \
 or by cutting Dutch influence directly. Reaching 100 ends the game.
 - Local Goodwill (0–100): support of Sultan Hussein, the Temenggong, and the \
 local population. Rises slowly; falls fast — exploitation erodes it quickly \
