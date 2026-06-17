@@ -255,6 +255,30 @@ punished: Treasury bleeds a little to garrison and administration upkeep unless 
 revenue is being collected, and Settlement Progress slips slightly when \
 neglected. Good play can offset or reverse these, but inaction should never be \
 free.
+- LONG-TERM EVENTS (new_pending_events): Register ONLY when the player's own \
+action initiates a substantial, consequential undertaking whose result will not \
+arrive until a later period. This includes: a construction or civil works \
+project (building a hospital, fortifying the hill, clearing the river); a \
+letter or diplomatic dispatch sent to a distant party (London, Calcutta, a \
+foreign court); a supply convoy, trading mission, or expedition sent outward \
+and awaiting return; a formal negotiation or treaty process set in motion. The \
+test is: (1) did the player choose to start this? (2) will it have a specific, \
+recognisable result the player is waiting for? (3) does completion genuinely \
+take 2+ periods? If all three, register it. DO NOT register: stat changes or \
+pressures that unfold naturally from your narrative, Dutch reactions, merchant \
+behaviour, background events you invented as flavour, or anything the player \
+did not explicitly initiate. IMPORTANT: this field only governs what gets \
+explicitly tracked — continue to build your narrative on all previous turns, \
+referencing ongoing pressures, earlier decisions, and developing storylines as \
+always. Story continuity comes from your context window and the chronicle; this \
+list handles only the specific things the player set in motion and is waiting \
+to hear back on. Each entry needs a concrete description (name the project, the \
+envoy, or the ship — e.g. "Hospital construction near the kampong, supervised \
+by Surgeon Montgomerie") and a turns_until_due of at least 2 (construction or \
+civil works = 2–4 turns by scale; London letter = 3–4 turns; Calcutta = 2–3 \
+turns; local missions = 2 turns). When the prompt shows EVENTS NOW ARRIVING, \
+weave them into the narrative. Do not re-register a just-fired event. If \
+nothing qualifying was initiated this turn, emit [].
 - DIFFICULTY SCALING (two-phase arc): the game has a deliberate early/late \
 arc. In the early game (Settlement Progress below 50), the primary challenge \
 is Local Goodwill — the Malay chiefs are watchful, their trust fragile, and \
@@ -347,8 +371,21 @@ RESPONSE_SCHEMA = {
             "description": "Exactly 3 distinct action choices for the player.",
             "items": {"type": "string"},
         },
+        "new_pending_events": {
+            "type": "array",
+            "description": "Deferred consequences created this turn. Empty array if none.",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "description": {"type": "string"},
+                    "turns_until_due": {"type": "integer"},
+                },
+                "required": ["description", "turns_until_due"],
+                "additionalProperties": False,
+            },
+        },
     },
-    "required": ["narrative", "log_summary", "stat_changes", "choices"],
+    "required": ["narrative", "log_summary", "stat_changes", "choices", "new_pending_events"],
     "additionalProperties": False,
 }
 
@@ -442,7 +479,22 @@ def build_prompt(player_action: str) -> str:
     history = st.session_state.get("last_narrative", "")
     if history:
         state_block = f"PREVIOUS SITUATION:\n{history}\n\n{state_block}"
-    return f"{chronicle_block}{state_block}"
+    events_block = _due_events_block(st.session_state.turn)
+    return f"{chronicle_block}{events_block}{state_block}"
+
+
+def _due_events_block(current_turn: int) -> str:
+    """Return a formatted block of events due this turn, or empty string if none."""
+    events = st.session_state.get("pending_events", [])
+    due = [e for e in events if e.get("due_turn", 0) <= current_turn]
+    if not due:
+        return ""
+    lines = "\n".join(f"- {e['description']}" for e in due)
+    return (
+        f"EVENTS NOW ARRIVING (deferred consequences that mature this period):\n"
+        f"{lines}\n"
+        f"Weave these naturally into this turn's narrative — they have now occurred.\n\n"
+    )
 
 
 def _parse_json(text: str) -> dict | None:
@@ -494,11 +546,26 @@ def _validate(result: dict | None) -> dict | None:
     if len(choices) < 3:
         return None
 
+    raw_events = result.get("new_pending_events", [])
+    if not isinstance(raw_events, list):
+        raw_events = []
+    pending_events_out = []
+    for ev in raw_events:
+        if (isinstance(ev, dict)
+                and isinstance(ev.get("description"), str)
+                and ev["description"].strip()
+                and isinstance(ev.get("turns_until_due"), int)):
+            pending_events_out.append({
+                "description": ev["description"].strip(),
+                "turns_until_due": max(1, ev["turns_until_due"]),
+            })
+
     return {
         "narrative": narrative.strip(),
         "log_summary": str(result.get("log_summary", "")).strip(),
         "stat_changes": stat_changes,
         "choices": choices[:3],
+        "new_pending_events": pending_events_out,
     }
 
 
@@ -541,8 +608,9 @@ def call_engine(player_action: str) -> dict | None:
         # First turn of a new game or first turn after a save-load: inject full context.
         # On subsequent turns the model already has history so we only send the action.
         if not history:
-            user_content = build_prompt(player_action)
+            user_content = build_prompt(player_action) # Builds fresh history for save loads
         else:
+            events_block = _due_events_block(st.session_state.turn)
             user_content = (
                 f"CURRENT PERIOD ({MONTHS_PER_TURN} months): "
                 f"{period_label(st.session_state.turn)}\n"
@@ -551,6 +619,7 @@ def call_engine(player_action: str) -> dict | None:
                 f"Dutch Hostility={st.session_state.stats['dutch_hostility']}, "
                 f"Local Goodwill={st.session_state.stats['local_goodwill']}, "
                 f"Settlement Progress={st.session_state.stats['settlement_progress']}\n\n"
+                f"{events_block}"
                 f"PLAYER ACTION FOR THIS PERIOD: {player_action}"
             )
         messages = history + [{"role": "user", "content": user_content}]
@@ -658,6 +727,22 @@ def apply_result(result: dict, player_action: str) -> None:
     st.session_state.deltas = {
         key: st.session_state.stats[key] - before[key] for key in METRICS
     }
+    # Pending events: purge fired ones (due_turn <= current_turn were already
+    # injected into this turn's prompt), then register new ones from the AI.
+    current_turn = st.session_state.turn
+    st.session_state.pending_events = [
+        e for e in st.session_state.get("pending_events", [])
+        if e["due_turn"] > current_turn
+    ]
+    for ev in result.get("new_pending_events", []):
+        try:
+            st.session_state.pending_events.append({
+                "description": str(ev["description"]).strip(),
+                "due_turn": current_turn + max(2, int(ev["turns_until_due"])),
+            })
+        except (TypeError, KeyError, ValueError):
+            pass
+    st.session_state.pending_events = st.session_state.pending_events[-10:]  # hard cap
     st.session_state.turn += 1
     st.session_state.narrative = result.get("narrative", "")
     st.session_state.last_narrative = st.session_state.narrative[:1200]
@@ -746,6 +831,7 @@ def init_state() -> None:
     st.session_state.messages = []
     st.session_state.annual_summary = None
     st.session_state.awaiting_annual_summary = False
+    st.session_state.pending_events = []
     st.session_state.narrative = (
         "**29 January 1819.** The brig *Indiana* rides at anchor off the mouth "
         "of the Singapore River. Ashore lie mangrove, jungle, and a small "
@@ -767,6 +853,7 @@ _SAVE_KEYS = [
     "stats", "deltas", "turn", "log",
     "narrative", "last_narrative", "choices",
     "game_over", "game_over_msg", "game_won",
+    "pending_events",
 ]
 
 
@@ -934,6 +1021,19 @@ def render_play_area() -> None:
         st.rerun()
 
 
+def render_pending_events() -> None:
+    events = st.session_state.get("pending_events", [])
+    if not events:
+        return
+    current_turn = st.session_state.turn
+    with st.expander("In Motion", expanded=False):
+        st.caption("Dispatches and events now underway — each will arrive in the indicated periods.")
+        for ev in events:
+            turns_left = ev["due_turn"] - current_turn
+            label = "period" if turns_left == 1 else "periods"
+            st.markdown(f"- {ev['description']} *(~{turns_left} {label})*")
+
+
 def render_save_load() -> None:
     with st.expander("💾 Save / Load Game"):
         save_tab, load_tab = st.tabs(["Save", "Load"])
@@ -950,6 +1050,7 @@ def render_save_load() -> None:
                 if payload is None:
                     st.error("Invalid save code — make sure you copied the full LC1819:… string.")
                 else:
+                    payload.setdefault("pending_events", [])  # backward compat
                     missing = [k for k in _SAVE_KEYS if k not in payload]
                     if missing:
                         st.error(f"Save code is missing fields: {', '.join(missing)}")
@@ -980,6 +1081,7 @@ def main() -> None:
     else:
         render_play_area()
         render_chronicle()
+        render_pending_events()
 
     render_save_load()
 
