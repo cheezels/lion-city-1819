@@ -967,11 +967,12 @@ def render_metrics() -> None:
             delta = int(deltas.get(key, 0))
             # st.metric's delta arrow colours green=good / red=bad. For metrics
             # where a rise is bad (Dutch Hostility), invert so the player still
-            # reads green as "good for me". 0 → no arrow.
+            # reads green as "good for me".
             st.metric(
                 label, val,
-                delta=delta or None,
-                delta_color=("normal" if METRIC_HIGHER_IS_BETTER[key]
+                delta=delta,
+                delta_color=("off" if delta == 0
+                             else "normal" if METRIC_HIGHER_IS_BETTER[key]
                              else "inverse"),
                 help=build_metric_help(key),
             )
