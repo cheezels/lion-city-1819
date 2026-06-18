@@ -38,8 +38,8 @@ except ImportError:  # pragma: no cover
 # Create a plain-text file named `api_key.txt` next to app.py containing only
 # your key
 
-# Anthropic's most capable model. Alternatives you can swap in:
-# "claude-sonnet-4-6" (faster/cheaper), "claude-haiku-4-5" (fastest).
+# Model for game narration. Alternatives: "claude-opus-4-8" (most capable),
+# "claude-haiku-4-5-20251001" (fastest/cheapest).
 API_KEY_FILE = "api_key.txt"
 MODEL = "claude-sonnet-4-6"
 # Headroom so the structured JSON (narrative + 3 choices + stats) is never

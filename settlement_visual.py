@@ -16,7 +16,7 @@ Architecture:
   Layer 1: SceneState  — pure dataclass derived from game stats
   Layer 2: SVG generation  — Python builds fixed geography; Claude adds settlement
   Layer 3: Caching  — session-state cache keyed on visually-meaningful fields
-  Layer 4: Animation  — HTML5 Canvas overlay with JS walker animation
+  Layer 4: Rendering  — static HTML widget embedding the assembled SVG
   Layer 5: Integration  — render_settlement_widget() called from app.py main()
 """
 
