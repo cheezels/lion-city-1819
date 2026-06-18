@@ -96,8 +96,8 @@ def scene_state_from_game(
         density_bucket=min(sp // 25, 4),
         river_activity=river_activity,
         fort_visible=sp >= 30,
-        kampong_count=min(1 + sp // 30, 4),
-        warehouse_count=min(sp // 35, 3),
+        kampong_count=min(1 + sp // 8, 10),
+        warehouse_count=min(sp // 10, 8),
         ships_in_harbour=min(treasury // 25, 4),
         townspeople_count=min(4 + (sp // 10) * 2, 20),
         player_buildings=tuple(player_buildings or []),
@@ -124,12 +124,32 @@ def scene_state_from_game(
 
 def _kampong_positions(count: int) -> list[tuple[int, int]]:
     """(x, y) centres for kampong clusters along the NW/left riverbank."""
-    return [(295, 200), (295, 255), (288, 310), (282, 355)][:count]
+    return [
+        (295, 210),
+        (270, 240),
+        (305, 270),
+        (255, 200),
+        (280, 310),
+        (250, 265),
+        (305, 345),
+        (235, 310),
+        (260, 365),
+        (225, 355),
+    ][:count]
 
 
 def _godown_positions(count: int) -> list[tuple[int, int]]:
     """(x, y) top-left corners for godown buildings along the SE/right riverbank."""
-    return [(448, 252), (505, 312), (553, 358)][:count]
+    return [
+        (448, 255),
+        (510, 318),
+        (555, 362),
+        (455, 228),
+        (530, 285),
+        (582, 345),
+        (465, 375),
+        (612, 358),
+    ][:count]
 
 
 def _ship_positions(count: int) -> list[tuple[int, int]]:
@@ -305,13 +325,13 @@ Follow each template exactly, substituting only the given coordinate values.
 
 For each cluster at (cx, cy), copy this template substituting [cx] and [cy]:
   <rect x="[cx-22]" y="[cy-8]"  width="13" height="10" fill="#D4A96A"/>
-  <rect x="[cx-22]" y="[cy-8]"  width="13" height="4"  fill="#7B3F00"/>
+  <polygon points="[cx-22],[cy-8] [cx-9],[cy-8] [cx-15],[cy-14]" fill="#7B3F00"/>
   <rect x="[cx-6]"  y="[cy-12]" width="15" height="11" fill="#D4A96A"/>
-  <rect x="[cx-6]"  y="[cy-12]" width="15" height="4"  fill="#7B3F00"/>
+  <polygon points="[cx-6],[cy-12] [cx+9],[cy-12] [cx+1],[cy-19]" fill="#7B3F00"/>
   <rect x="[cx+12]" y="[cy-7]"  width="12" height="10" fill="#D4A96A"/>
-  <rect x="[cx+12]" y="[cy-7]"  width="12" height="4"  fill="#7B3F00"/>
+  <polygon points="[cx+12],[cy-7] [cx+24],[cy-7] [cx+18],[cy-13]" fill="#7B3F00"/>
   <rect x="[cx-2]"  y="[cy+2]"  width="14" height="10" fill="#D4A96A"/>
-  <rect x="[cx-2]"  y="[cy+2]"  width="14" height="4"  fill="#7B3F00"/>
+  <polygon points="[cx-2],[cy+2] [cx+12],[cy+2] [cx+5],[cy-4]" fill="#7B3F00"/>
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 2. WAREHOUSE / GODOWN BUILDINGS — SE riverbank, right of river (x≈448–560):
@@ -319,29 +339,26 @@ For each cluster at (cx, cy), copy this template substituting [cx] and [cy]:
 {glines}
 
 For each godown at top-left ([lx], [ty]):
-  <rect x="[lx]" y="[ty]" width="52" height="24" fill="#E8D090"/>
-  <rect x="[lx]" y="[ty]" width="52" height="9"  fill="#8B4500"/>
-  <rect x="[lx]" y="[ty]" width="52" height="24" fill="none" stroke="#6B4A18" stroke-width="1"/>
+  <rect x="[lx]" y="[ty]" width="44" height="20" fill="#E8D090"/>
+  <rect x="[lx]" y="[ty]" width="44" height="8"  fill="#8B4500"/>
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 3. SHIPS AT ANCHOR — harbour (y=390-470):
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 {slines}
 
-For each ship at centre ([cx], [cy]) — top-down silhouette, pointed bow on right:
-  <polygon points="[cx+42],[cy] [cx+24],[cy-11] [cx-28],[cy-11] [cx-42],[cy] [cx-28],[cy+11] [cx+24],[cy+11]" fill="#3C2A14"/>
-  <polygon points="[cx+38],[cy] [cx+20],[cy-8]  [cx-24],[cy-8]  [cx-38],[cy] [cx-24],[cy+8]  [cx+20],[cy+8]"  fill="#5A3E24"/>
-  <line x1="[cx+10]" y1="[cy-8]"  x2="[cx+10]" y2="[cy-26]" stroke="#1A0E06" stroke-width="2.5"/>
-  <line x1="[cx-12]" y1="[cy-8]"  x2="[cx-12]" y2="[cy-24]" stroke="#1A0E06" stroke-width="2.5"/>
+For each ship at centre ([cx], [cy]) — same trapezoid hull as river boats:
+  <polygon points="[cx-12],[cy-4] [cx+12],[cy-4] [cx+7],[cy+4] [cx-7],[cy+4]" fill="#3A2808"/>
+  <polygon points="[cx-9],[cy-4]  [cx+9],[cy-4]  [cx+5],[cy+2] [cx-5],[cy+2]"  fill="#5A4020" opacity="0.7"/>
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 4. RIVER BOATS — on the river (blue water area):
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 {blines}
 
-For each boat at ([cx], [cy]):
-  <ellipse cx="[cx]" cy="[cy]" rx="12" ry="4"  fill="#3A2808"/>
-  <ellipse cx="[cx]" cy="[cy]" rx="9"  ry="3"  fill="#5A4020" opacity="0.7"/>
+For each boat at ([cx], [cy]) — trapezoid hull, wider at top (bow) than bottom (stern):
+  <polygon points="[cx-12],[cy-4] [cx+12],[cy-4] [cx+7],[cy+4] [cx-7],[cy+4]" fill="#3A2808"/>
+  <polygon points="[cx-9],[cy-4]  [cx+9],[cy-4]  [cx+5],[cy+2] [cx-5],[cy+2]"  fill="#5A4020" opacity="0.7"/>
 {player_section}
 Output only the SVG elements. No wrappers. No text. No explanations."""
 
