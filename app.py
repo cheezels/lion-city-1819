@@ -23,6 +23,11 @@ try:
 except ImportError:  # pragma: no cover
     anthropic = None
 
+try:
+    from settlement_visual import render_settlement_widget
+except ImportError:  # pragma: no cover
+    render_settlement_widget = None  # type: ignore[assignment]
+
 
 # --------------------------------------------------------------------------- #
 # Configuration
@@ -867,6 +872,10 @@ def init_state() -> None:
         "Order Farquhar to immediately raise fortifications and survey the river for defence.",
         "Open the harbour as a free port at once to attract Bugis and Chinese traders.",
     ]
+    st.session_state.scene_svg = None
+    st.session_state.scene_svg_key = None
+    st.session_state.scene_generating = False
+    st.session_state.player_buildings = []
 
 
 _SAVE_KEYS = [
@@ -1122,6 +1131,8 @@ def main() -> None:
                "founding of Singapore")
 
     render_metrics()
+    if render_settlement_widget is not None:
+        render_settlement_widget()
     st.divider()
 
     if st.session_state.game_over:
