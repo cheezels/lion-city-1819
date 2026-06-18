@@ -439,9 +439,7 @@ _PHASE_DESCRIPTIONS = {
 }
 
 
-def _render_animated_widget(svg: str, scene: SceneState) -> None:
-    n_walkers = scene.townspeople_count
-
+def _render_static_widget(svg: str, scene: SceneState) -> None:
     html = f"""<!DOCTYPE html>
 <html>
 <head>
@@ -449,87 +447,20 @@ def _render_animated_widget(svg: str, scene: SceneState) -> None:
 <style>
   body {{ margin: 0; padding: 0; background: transparent; overflow: hidden; display: flex; justify-content: center; }}
   #widget {{ position: relative; width: 800px; height: 500px; }}
-  #svg-bg {{ position: absolute; top: 0; left: 0; width: 800px; height: 500px; }}
-  #svg-bg svg {{ width: 800px; height: 500px; }}
-  #anim-canvas {{ position: absolute; top: 0; left: 0; pointer-events: none; }}
   #phase-label {{
     position: absolute; bottom: 8px; left: 10px;
     font-family: Georgia, serif; font-size: 12px;
     color: rgba(255,255,255,0.88);
     background: rgba(0,0,0,0.48);
     padding: 3px 8px; border-radius: 3px;
-    pointer-events: none;
   }}
 </style>
 </head>
 <body>
 <div id="widget">
-  <div id="svg-bg">{svg}</div>
-  <canvas id="anim-canvas" width="800" height="500"></canvas>
+  {svg}
   <div id="phase-label">Singapore, {_turn_to_year(scene.turn)}</div>
 </div>
-<script>
-(function() {{
-  var NUM_WALKERS = {n_walkers};
-  var CW = 800, CH = 500;
-
-  // Walkable zones aligned to the isometric trapezoidal clearing layout
-  var ZONES = [
-    {{ x: 220, y: 192, w: 108, h: 158 }},  // NW riverbank (kampong area)
-    {{ x: 455, y: 250, w: 112, h: 120 }},  // SE riverbank (godown area)
-    {{ x: 215, y: 358, w: 335, h: 26  }},  // lower clearing near river mouth
-    {{ x: 105, y: 398, w: 590, h: 60  }},  // harbour / sea
-  ];
-
-  var EARTH_TONES = ['#8B4513','#D2691E','#A0522D','#CD853F','#6B4226','#C4A35A'];
-
-  function randZone() {{
-    return ZONES[Math.floor(Math.random() * ZONES.length)];
-  }}
-
-  var walkers = [];
-  for (var i = 0; i < NUM_WALKERS; i++) {{
-    var z = randZone();
-    walkers.push({{
-      x:  z.x + Math.random() * z.w,
-      y:  z.y + Math.random() * z.h,
-      vx: (Math.random() - 0.5) * 0.5,
-      vy: (Math.random() - 0.5) * 0.35,
-      zone: z,
-      color: EARTH_TONES[Math.floor(Math.random() * EARTH_TONES.length)],
-      size: 2.0 + Math.random() * 1.4,
-    }});
-  }}
-
-  var canvas = document.getElementById('anim-canvas');
-  var ctx = canvas.getContext('2d');
-
-  function step() {{
-    ctx.clearRect(0, 0, CW, CH);
-    for (var i = 0; i < walkers.length; i++) {{
-      var w = walkers[i];
-      w.x += w.vx;
-      w.y += w.vy;
-
-      if (w.x < w.zone.x || w.x > w.zone.x + w.zone.w) w.vx *= -1;
-      if (w.y < w.zone.y || w.y > w.zone.y + w.zone.h) w.vy *= -1;
-
-      if (Math.random() < 0.004) {{
-        w.vx = (Math.random() - 0.5) * 0.5;
-        w.vy = (Math.random() - 0.5) * 0.35;
-      }}
-
-      ctx.beginPath();
-      ctx.arc(w.x, w.y, w.size, 0, Math.PI * 2);
-      ctx.fillStyle = w.color;
-      ctx.fill();
-    }}
-    requestAnimationFrame(step);
-  }}
-
-  requestAnimationFrame(step);
-}})();
-</script>
 </body>
 </html>"""
 
@@ -580,7 +511,7 @@ def render_settlement_widget() -> None:
                 st.session_state.scene_svg_key = new_key
 
     if svg:
-        _render_animated_widget(svg, scene)
+        _render_static_widget(svg, scene)
     else:
         _render_placeholder(scene)
 
