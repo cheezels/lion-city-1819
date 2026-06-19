@@ -32,6 +32,8 @@ try:
 except ImportError:
     _anthropic = None  # type: ignore[assignment]
 
+from game_utils import resolve_api_key as _resolve_api_key
+
 SCENE_MODEL = "claude-sonnet-4-6"
 
 SettlementPhase = Literal["foothold", "visibility", "confrontation", "established"]
@@ -516,19 +518,3 @@ def render_settlement_widget() -> None:
         _render_placeholder(scene)
 
 
-def _resolve_api_key() -> str | None:
-    import os
-    try:
-        with open("api_key.txt") as f:
-            key = f.read().strip()
-            if key:
-                return key
-    except OSError:
-        pass
-    try:
-        key = st.secrets.get("ANTHROPIC_API_KEY", "")
-        if key:
-            return key
-    except Exception:
-        pass
-    return os.environ.get("ANTHROPIC_API_KEY") or None
