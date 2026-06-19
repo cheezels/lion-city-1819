@@ -49,7 +49,7 @@ class GameState:
     annual_summary: str | None
     awaiting_annual_summary: bool
     scene_svg: str | None
-    scene_svg_key: object  # tuple | None
+    scene_svg_turn: int | None
     player_buildings: list
 
     @classmethod
@@ -73,7 +73,7 @@ class GameState:
             annual_summary=s.get("annual_summary"),
             awaiting_annual_summary=s.get("awaiting_annual_summary", False),
             scene_svg=s.get("scene_svg"),
-            scene_svg_key=s.get("scene_svg_key"),
+            scene_svg_turn=s.get("scene_svg_turn"),
             player_buildings=list(s.get("player_buildings", [])),
         )
 
@@ -96,7 +96,7 @@ class GameState:
         s.annual_summary = self.annual_summary
         s.awaiting_annual_summary = self.awaiting_annual_summary
         s.scene_svg = self.scene_svg
-        s.scene_svg_key = self.scene_svg_key
+        s.scene_svg_turn = self.scene_svg_turn
         s.player_buildings = self.player_buildings
 
 
@@ -260,8 +260,7 @@ def init_state() -> None:
         "Open the harbour as a free port at once to attract Bugis and Chinese traders.",
     ]
     st.session_state.scene_svg = None
-    st.session_state.scene_svg_key = None
-    st.session_state.scene_generating = False
+    st.session_state.scene_svg_turn = None
     st.session_state.player_buildings = []
 
 
@@ -301,5 +300,7 @@ def restore_from_save(payload: dict) -> None:
         st.session_state[k] = payload[k]
     st.session_state.error = None
     st.session_state.messages = []
+    st.session_state.scene_svg = None
+    st.session_state.scene_svg_turn = None
     st.session_state.annual_summary = None
     st.session_state.awaiting_annual_summary = False

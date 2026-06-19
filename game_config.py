@@ -14,6 +14,19 @@ MODEL = "claude-sonnet-4-6"
 MAX_TOKENS = 3000
 MAX_DELTA = 20
 
+# Settlement visual generation.
+SCENE_MODEL = "claude-sonnet-4-6"
+SCENE_MAX_TOKENS = 8000
+SCENE_CONTEXT_MAX_CHARS = 8000
+SCENE_SYSTEM_PROMPT = (
+    "You are an expert SVG illustrator specialising in historical maps and bird's-eye "
+    "settlement views. Your output is always a single, complete, valid SVG document — "
+    "no prose, no markdown, just the SVG. You use gradients, layering, and blur filters "
+    "to create rich, painterly depth from pure SVG primitives. Every element you draw "
+    "contributes to a coherent, atmospheric scene. Do not render a sky — the canvas "
+    "is filled by jungle, clearing, river, and harbour only."
+)
+
 # Metric keys -> display label. Order here drives the metric column order.
 METRICS = {
     "treasury": "East Indies Treasury",
@@ -127,6 +140,51 @@ WIN_MESSAGE = (
     "The Dutch concede the Straits of Malacca and recognise British Singapore by signing the Treaty of London. "
     "The settlement you built from a jungle kampong will one day become one of the great cities of the world."
 )
+
+
+# --------------------------------------------------------------------------- #
+# Settlement visual prompt
+# --------------------------------------------------------------------------- #
+
+SCENE_SVG_PROMPT_TEMPLATE = """\
+CANVAS: 900x600px SVG. Aerial view of Singapore in 1819, looking from the northeast.
+Style: semi-realistic historical illustration, muted tropical palette, no text labels.
+
+GEOGRAPHIC SETTING (maintain these throughout; you may evolve them naturally but not drastically):
+  - Tropical jungle and forest: dark green, the dominant backdrop covering most of the canvas
+  - Settlement clearing: a roughly trapezoidal open zone in the centre-lower area of the canvas,
+    wider at the bottom than the top, representing cleared land along the riverbank
+  - Singapore River: a diagonal blue-grey channel cutting NW to SE through the clearing,
+    narrowing inland and widening toward the harbour. This is the commercial spine of the
+    settlement; kampongs cluster on its north/left bank, godowns and wharves on its south/right bank.
+  - Harbour and sea: blue water filling the bottom portion of the canvas (roughly the lower fifth),
+    with the river mouth opening into it
+  - The clearing is bordered by jungle on three sides and opens to the sea at the bottom
+
+CURRENT SETTLEMENT STATE — phase: {phase}, progress: {settlement_progress}/100:
+{settlement_description}
+
+{scene_counts_block}
+{action_context_block}GEOGRAPHIC ANCHORS (keep stable; all settlement elements may evolve freely):
+  - Jungle must remain the dominant backdrop element
+  - The Singapore River must keep its roughly diagonal NW-to-SE axis through the clearing
+  - The sea must remain at the bottom of the canvas
+  - The clearing must remain in roughly the same region of the canvas
+  - All settlement elements stay within the clearing and riverbank zones
+
+OUTPUT: One complete, valid SVG document. No prose. No markdown fences.
+  Opening tag: <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 600" width="100%" height="100%" preserveAspectRatio="xMidYMid meet">
+  Closing tag: </svg>
+  Allowed elements: rect, ellipse, polygon, path, line, g, defs, linearGradient, radialGradient,
+    stop, filter, feGaussianBlur, feComposite, feColorMatrix, clipPath, use.
+  No text elements. No XML comments.
+  Use gradients liberally — flat solid fills look amateurish. Examples:
+    - Sea/harbour: linearGradient from deep blue-grey to lighter near shore
+    - Jungle canopy: layered dark greens with radialGradient depth
+    - River: linearGradient, darker mid-channel, lighter near banks
+  Use feGaussianBlur for: soft drop-shadows under buildings, haze at jungle edge, smoke.
+  Layer depth-first: sea/harbour → jungle → clearing → river → structures → foreground detail.\
+"""
 
 
 # --------------------------------------------------------------------------- #

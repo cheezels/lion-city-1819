@@ -144,7 +144,7 @@ def render_play_area() -> None:
     st.caption(f"🗓️ {period_label(st.session_state.turn)}  ·  Singapore Settlement")
 
     if st.session_state.get("awaiting_annual_summary"):
-        with st.container(height=300):
+        with st.container(height=500):
             st.subheader("Year in Review")
             st.info(st.session_state.annual_summary)
         if st.button("Continue to next period →", type="primary"):
@@ -153,7 +153,7 @@ def render_play_area() -> None:
             st.rerun()
         return
 
-    with st.container(height=500):
+    with st.container(height=700):
         st.markdown(st.session_state.narrative)
 
     if st.session_state.error:
@@ -229,7 +229,7 @@ def main() -> None:
     st.caption("A historical survival simulation · Sir Stamford Raffles & the "
                "founding of Singapore")
 
-    col_map, col_chat = st.columns([3, 1])
+    col_map, col_chat = st.columns([2, 1])
 
     with col_map:
         if render_settlement_widget is not None:
