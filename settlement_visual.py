@@ -183,7 +183,7 @@ def _build_base_svg(scene: SceneState) -> str:
       sea base → sea overlay → shoreline strip → shimmer lines
     """
     return (
-        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" width="800" height="500">\n'
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" width="100%" height="100%" preserveAspectRatio="xMidYMid slice">\n'
 
         # ── FOREST BACKGROUND (entire canvas, drawn first) ────────────────────
         '  <rect x="0" y="0" width="800" height="500" fill="#1E4812"/>\n'
@@ -447,8 +447,8 @@ def _render_static_widget(svg: str, scene: SceneState) -> None:
 <head>
 <meta charset="utf-8">
 <style>
-  body {{ margin: 0; padding: 0; background: transparent; overflow: hidden; display: flex; justify-content: center; }}
-  #widget {{ position: relative; width: 800px; height: 500px; }}
+  body {{ margin: 0; padding: 0; background: transparent; overflow: hidden; }}
+  #widget {{ position: relative; width: 100%; height: 620px; overflow: hidden; }}
   #phase-label {{
     position: absolute; bottom: 8px; left: 10px;
     font-family: Georgia, serif; font-size: 12px;
@@ -466,7 +466,7 @@ def _render_static_widget(svg: str, scene: SceneState) -> None:
 </body>
 </html>"""
 
-    st.components.v1.html(html, height=525, scrolling=False)
+    st.components.v1.html(html, height=645, scrolling=False)
 
 
 def _turn_to_year(turn: int) -> str:

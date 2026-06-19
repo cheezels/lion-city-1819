@@ -142,45 +142,26 @@ def render_game_over() -> None:
 
 def render_play_area() -> None:
     st.caption(f"🗓️ {period_label(st.session_state.turn)}  ·  Singapore Settlement")
-    st.markdown(st.session_state.narrative)
-    st.divider()
-
-    if st.session_state.error:
-        st.error(st.session_state.error)
 
     if st.session_state.get("awaiting_annual_summary"):
-        st.subheader("Year in Review")
-        st.info(st.session_state.annual_summary)
+        with st.container(height=300):
+            st.subheader("Year in Review")
+            st.info(st.session_state.annual_summary)
         if st.button("Continue to next period →", type="primary"):
             st.session_state.annual_summary = None
             st.session_state.awaiting_annual_summary = False
             st.rerun()
         return
 
-    st.subheader("Your decision")
-    for i, choice in enumerate(st.session_state.choices):
-        if st.button(choice, key=f"choice_{st.session_state.turn}_{i}",
-                     use_container_width=True):
-            with st.spinner(f"Advancing to {period_label(st.session_state.turn + 1)}..."):
-                game_state.take_turn(choice)
-            st.rerun()
+    with st.container(height=500):
+        st.markdown(st.session_state.narrative)
+
+    if st.session_state.error:
+        st.error(st.session_state.error)
 
     placeholder = random.Random(st.session_state.turn).choice(CUSTOM_ACTION_PLACEHOLDERS)
-    with st.form(key=f"custom_{st.session_state.turn}", clear_on_submit=True):
-        st.markdown("""
-            <style>
-            div[data-testid="stTextArea"][aria-label="your_label"] small {
-                display: none !important;
-            }
-            </style>
-        """, unsafe_allow_html=True)
-        custom = st.text_area(
-            "…or issue your own order:",
-            placeholder=placeholder,
-            height=80,
-        )
-        submitted = st.form_submit_button("Act", use_container_width=True)
-    if submitted and custom.strip():
+    custom = st.chat_input(placeholder)
+    if custom and custom.strip():
         with st.spinner(f"Advancing to {period_label(st.session_state.turn + 1)}..."):
             game_state.take_turn(custom.strip())
         st.rerun()
@@ -248,16 +229,22 @@ def main() -> None:
     st.caption("A historical survival simulation · Sir Stamford Raffles & the "
                "founding of Singapore")
 
+    col_map, col_chat = st.columns([3, 1])
+
+    with col_map:
+        if render_settlement_widget is not None:
+            render_settlement_widget()
+
+    with col_chat:
+        if st.session_state.game_over:
+            render_game_over()
+        else:
+            render_play_area()
+
     render_metrics()
-    if render_settlement_widget is not None:
-        render_settlement_widget()
     st.divider()
 
-    if st.session_state.game_over:
-        render_game_over()
-    else:
-        render_play_area()
+    if not st.session_state.game_over:
         render_chronicle()
         render_pending_events()
-
     render_save_load()
