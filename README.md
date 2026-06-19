@@ -30,7 +30,7 @@ streamlit run app.py
 
 If you hit a 429, that's a rate limit — the SDK retries with backoff, so just
 wait a moment. Swap the model (default `claude-sonnet-4-6`) via the `MODEL`
-constant in `app.py`.
+constant in `game_config.py`.
 
 ## How it works
 

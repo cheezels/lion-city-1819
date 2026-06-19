@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this is
 
-**Lion City 1819** — a single-file, AI-driven text survival game. The player is Sir Stamford Raffles founding colonial Singapore (Jan 1819 onward). Each turn advances **two months**; Anthropic's Claude acts as the simulation engine, returning structured JSON (narrative, log summary, stat deltas, 3 choices, pending events, character updates) every turn.
+**Lion City 1819** — an AI-driven text survival game. The player is Sir Stamford Raffles founding colonial Singapore (Jan 1819 onward). Each turn advances **two months**; Anthropic's Claude acts as the simulation engine, returning structured JSON (narrative, log summary, stat deltas, 3 choices, pending events, character updates) every turn.
 
 ## Run / develop
 
@@ -14,63 +14,87 @@ echo "sk-ant-..." > api_key.txt   # or .streamlit/secrets.toml, or export ANTHRO
 streamlit run app.py
 ```
 
-Key resolution order (`get_api_key`): `api_key.txt` file (path in the `API_KEY_FILE` constant, `app.py:43`) → `st.secrets` → env var. There is no build step, linter config, or test suite.
+Key resolution order (`resolve_api_key` in `game_utils.py`): `api_key.txt` → `st.secrets` → env var. There is no build step, linter config, or test suite.
 
-The API key lives in `api_key.txt` (plain text, just the key) next to `app.py`. This file is git-ignored via `.gitignore` and must never be committed — there is no key hardcoded in source. If `api_key.txt` is missing, set `ANTHROPIC_API_KEY` in the environment or `.streamlit/secrets.toml` instead.
+The API key lives in `api_key.txt` (plain text, just the key) next to `app.py`. This file is git-ignored via `.gitignore` and must never be committed. If missing, set `ANTHROPIC_API_KEY` in the environment or `.streamlit/secrets.toml` instead.
 
-Swap the LLM via the `MODEL` constant (`app.py:44`); the default is `claude-sonnet-4-6`. A `429` is a rate limit — wait a moment and retry, not a bug.
+Swap the LLM via the `MODEL` constant in `game_config.py`; the default is `claude-sonnet-4-6`. A `429` is a rate limit — wait a moment and retry, not a bug.
 
 ## Architecture
 
-The game is split across two files: `app.py` (all game logic and UI) and `settlement_visual.py` (the AI-generated settlement map widget, imported optionally — app.py degrades gracefully if the import fails). The turn loop:
+The codebase is split into domain layers. Dependencies flow strictly downward — no circular imports (the one exception is `game_state.take_turn` lazy-importing `ai_engine` inside the function body to break the cycle).
 
-`render_play_area` (choice button / free-form input) → `take_turn` → `call_engine` (Claude `messages.create` with `SYSTEM_PROMPT` + `RESPONSE_SCHEMA` via `output_config.format`, maintaining conversation history in `st.session_state.messages`) → `_response_text` → `_parse_json` → `_validate` → `apply_result` (clamp deltas to 0–100, record actual post-clamp movement into `st.session_state.deltas`, update character dispositions and pending events, append to chronicle log, `check_game_over`) → Streamlit reruns → `render_metrics`.
+```
+app.py               # ~15 lines — entry point: import ui; ui.main()
+game_config.py       # All constants, SYSTEM_PROMPT, RESPONSE_SCHEMA. Zero game imports.
+game_utils.py        # resolve_api_key, clamp, period_label. Pure helpers.
+game_state.py        # GameState dataclass, take_turn, apply_result, init_state, save/load.
+ai_engine.py         # Claude API calls. Receives/returns GameState. Never touches st.session_state.
+ui.py                # All render_* functions and main(). Reads session_state; mutations via game_state.
+settlement_visual.py # Isometric SVG map widget. Optional import; app degrades gracefully if missing.
+```
 
-All state is `st.session_state` (no DB/persistence): `stats`, `deltas` (last turn's visible change), `turn`, `log`, `narrative`, `last_narrative` (trimmed, fed back as context), `choices`, `messages` (full conversation history for multi-turn context), `pending_events` (deferred consequence queue), `character_dispositions` (NPC relationship scores), `game_over`, `game_over_msg`, `game_won`, `annual_summary`, `awaiting_annual_summary`, `scene_svg` / `scene_svg_key` (cached settlement SVG and its cache key), `player_buildings` (list of player-commissioned structures shown in the visual). A new game is `init_state` after deleting all session keys.
+### Turn loop
 
-Robustness is layered because LLM output is untrusted: structured-output `RESPONSE_SCHEMA` constrains generation, `_response_text` drops `max_tokens`-truncated and `refusal` replies, `_parse_json` tolerates stray markdown fences, and `_validate` enforces the UI's contract (non-empty narrative, integer delta per metric, exactly 3 choices) or returns `None`.
+```
+ui.render_play_area (button click)
+  → st.spinner → game_state.take_turn(action)
+      → GameState.from_session()
+      → ai_engine.call_engine(action, state)   # talks to Claude, returns (result_dict, state)
+          state.messages updated, state.error set on failure
+      → game_state.apply_result(result, state)  # applies game rules, returns updated state
+          clamps deltas, updates pending_events, character_dispositions, turn, log, checks game_over
+      → state.to_session()
+  → st.rerun() → ui.main() re-renders
+```
+
+### GameState dataclass (`game_state.py`)
+
+The single typed view of all mutable game state. `from_session()` reads `st.session_state`; `to_session()` writes it back. Fields: `stats`, `deltas`, `turn`, `log`, `narrative`, `last_narrative`, `choices`, `messages`, `pending_events`, `character_dispositions`, `game_over`, `game_over_msg`, `game_won`, `error`, `annual_summary`, `awaiting_annual_summary`, `scene_svg`, `scene_svg_key`, `player_buildings`.
+
+`game_state.py` and `ui.py` are the only modules that access `st.session_state`.
+
+### ai_engine.py contract
+
+`call_engine(action, state) -> (result_dict | None, state)` — the returned `state` has only `messages` and `error` updated; all game-rule mutations are applied by `apply_result`. The raw `result_dict` contains `stat_changes`, `narrative`, `choices`, `new_pending_events`, `character_updates` exactly as Claude emitted them (after validation).
+
+Robustness is layered: `RESPONSE_SCHEMA` constrains generation, `_response_text` drops truncated/refused replies, `_parse_json` tolerates stray markdown fences, `_validate` enforces the UI contract (non-empty narrative, integer deltas, exactly 3 choices).
 
 ## The cross-cutting rule: game systems span three layers
 
-A "stat" or game mechanic is **not** one variable — it is threaded through the **UI**, **backend logic**, and the **AI prompt/schema**. Changing or adding a game feature requires keeping all three in sync, or the AI will emit data the backend ignores, or the UI will misrender it. When you touch a game system, audit every site below.
+A "stat" or game mechanic is **not** one variable — it is threaded through the **UI**, **backend logic**, and the **AI prompt/schema**. All three layers live in a single file: **`game_config.py`**. Adding or changing a stat only requires editing that one file; every other module iterates `METRICS` generically.
 
-A stat (e.g. `treasury`) is defined across these places — all keyed by the same metric string:
+A stat (e.g. `treasury`) must appear in all of these constants in `game_config.py`:
 
-- **UI layer**
-  - `METRICS` (`app.py:55`) — display label *and* column order.
-  - `METRIC_HIGHER_IS_BETTER` (`app.py:71`) — drives bar color (green=good→red=bad from the player's view) and the `st.metric` delta-arrow polarity. Dutch Hostility is inverted (low is good).
-  - `WARN_METRICS` (`app.py:79`) — which stats show a "Critically low / Dangerously high" caption.
-  - `METRIC_HELP` (`app.py:82`) — tooltip text shown in the `?` icon; also appends current character disposition scores for stats linked to NPCs.
-  - `render_metrics` reads these; it does not hardcode metric names, so it picks up `METRICS` additions automatically.
-- **Backend logic**
-  - `STARTING_STATS` (`app.py:62`) — initial value (must include every metric in `METRICS`).
-  - `MAX_DELTA` (`app.py:52`) — hard cap (±20) applied in `apply_result` before clamping; prevents a misbehaving reply from nuking a stat in one turn.
-  - `LOSE_CONDITIONS` (`app.py:155`) — `(metric, op, threshold, message)`; checked by `check_game_over`.
-  - `WIN_MESSAGE` / win condition (`app.py:168`) — triggers when `settlement_progress >= 90` with `treasury > 20`, `dutch_hostility < 80`, `local_goodwill > 20`.
-  - `apply_result` / `_validate` iterate `METRICS`, so they generalize without edits.
-- **AI prompt + schema** (the engine must *know* about the stat and be *allowed* to return it)
-  - `RESPONSE_SCHEMA.stat_changes` (`app.py:329`) — add the key to `properties` **and** `required`, or Claude won't reliably emit it. Anthropic structured outputs require `additionalProperties: false` on every object, so a new key must be declared, not just expected.
-  - `SYSTEM_PROMPT` (`app.py:179`) — describes the stat's meaning, 0–100 bounds, lose conditions, and the expected delta magnitude (currently ±20/turn because a turn is two months). The prompt and schema are the contract; an undocumented stat gets ignored or hallucinated.
-  - `build_prompt` (`app.py:464`) — sends current stat values to the model each turn; add new stats here so the AI sees them.
+- `METRICS` — display label and column order
+- `STARTING_STATS` — initial value
+- `METRIC_HIGHER_IS_BETTER` — drives bar color and delta-arrow polarity
+- `WARN_METRICS` — which stats show a "Critically low / Dangerously high" caption
+- `METRIC_HELP` — tooltip text
+- `LOSE_CONDITIONS` — if the stat has a lose condition
+- `RESPONSE_SCHEMA.stat_changes.properties` **and** `required` — or Claude won't reliably emit it
+- `SYSTEM_PROMPT` — describes the stat's meaning, 0–100 bounds, and expected delta magnitude
 
-Time/labeling: turn length is `MONTHS_PER_TURN` (`app.py:146`); `period_label` derives the human date span and is referenced in both the UI and the prompt — changing turn length means re-checking the prompt's "TWO months" wording.
+`apply_result` and `_validate` iterate `METRICS`, so they generalize automatically. `render_metrics` similarly picks up `METRICS` additions without edits.
+
+Time/labeling: turn length is `MONTHS_PER_TURN` (`game_config.py`); `period_label` in `game_utils.py` derives the human date span used in both the UI and the prompt — changing turn length means re-checking the prompt's "TWO months" wording.
 
 ## Additional systems
 
 ### Characters & NPC dispositions
-`CHARACTERS` (`app.py:112`) defines the five recurring NPCs, each anchored to a stat. Each NPC has a disposition score (-100 hostile → +100 allied) tracked in `st.session_state.character_dispositions`. The AI returns `character_updates` (delta per NPC, range ±30) in `RESPONSE_SCHEMA`; `apply_result` clamps these to -100..+100. `build_metric_help` appends disposition scores to stat tooltips. The `_character_dispositions_block()` helper formats them for the AI prompt each turn.
+`CHARACTERS` (`game_config.py`) defines the five recurring NPCs, each anchored to a stat. Each NPC has a disposition score (-100 hostile → +100 allied) in `GameState.character_dispositions`. The AI returns `character_updates` (delta per NPC, ±30) in `RESPONSE_SCHEMA`; `apply_result` clamps these to -100..+100. `build_metric_help` in `ui.py` appends disposition scores to stat tooltips. `_character_dispositions_block(state)` in `ai_engine.py` formats them for the AI prompt each turn.
 
 ### Pending events (deferred consequences)
-`st.session_state.pending_events` holds a queue (capped at 10) of `{description, due_turn}` objects. When `due_turn <= current_turn`, `_due_events_block()` injects them into the prompt as "EVENTS NOW ARRIVING". The AI registers new deferred consequences in `new_pending_events` (each with a `turns_until_due`); `apply_result` converts those to absolute `due_turn` values and purges fired ones.
+`GameState.pending_events` holds a queue (capped at 10) of `{description, due_turn}` objects. When `due_turn <= current_turn`, `_due_events_block(state)` in `ai_engine.py` injects them into the prompt as "EVENTS NOW ARRIVING". `apply_result` converts `turns_until_due` to absolute `due_turn` values and purges fired ones.
 
 ### Conversation history & Year-in-Review
-`call_engine` maintains `st.session_state.messages` as a full multi-turn history sent to Claude each call. Every `ANNUAL_SUMMARY_TURNS` (6) turns, `generate_annual_summary()` asks Claude to write a Year-in-Review narrative, then `_compress_messages()` replaces the last N turn-pairs with a single compressed summary message to prevent unbounded context growth.
+`ai_engine.call_engine` maintains `GameState.messages` as a full multi-turn history sent to Claude each call. Every `ANNUAL_SUMMARY_TURNS` (6) turns, `generate_annual_summary(state)` asks Claude to write a Year-in-Review narrative, then `compress_messages(state, summary)` replaces the last N turn-pairs with a single compressed summary message to prevent unbounded context growth.
 
 ### Save / Load
-`encode_save()` / `decode_save()` serialize `_SAVE_KEYS` to a base64 JSON string prefixed `LC1819:`. On load, `st.session_state.messages` is reset to `[]` so the next turn re-seeds from the save state via `build_prompt`.
+`encode_save(state)` / `decode_save(text)` in `game_state.py` serialize `_SAVE_KEYS` to a base64 JSON string prefixed `LC1819:`. `restore_from_save(payload)` applies the payload to `st.session_state` and resets `messages` to `[]` so the next turn re-seeds from the save state via `build_prompt`.
 
 ### Settlement visual widget
-`settlement_visual.py` renders an isometric SVG map of Singapore that evolves with `settlement_progress`. `SceneState` (a frozen dataclass) is derived from game stats each turn and used as a cache key — the SVG is regenerated only when the key changes. The base geography (forest, clearing, river, sea) is built in Python by `_build_base_svg()`; Claude adds settlement elements (kampongs, godowns, ships, river boats) via `generate_scene_svg()` using `claude-sonnet-4-6` (`SCENE_MODEL`). The assembled SVG is stored in `st.session_state.scene_svg`. `render_settlement_widget()` is the entry point called from `app.py main()`.
+`settlement_visual.py` renders an isometric SVG map of Singapore that evolves with `settlement_progress`. `SceneState` (a frozen dataclass) is derived from game stats each turn and used as a cache key — the SVG is regenerated only when the key changes. The base geography is built in Python by `_build_base_svg()`; Claude adds settlement elements via `generate_scene_svg()` using `claude-sonnet-4-6` (`SCENE_MODEL`). `render_settlement_widget()` is the entry point called from `ui.main()`. It uses `resolve_api_key` from `game_utils.py`.
 
 ### Dev cheat
-Entering `raffles win test` as a free-form action calls `_dev_win()`, which forces stats to the win condition without an API call.
+Entering `raffles win test` as a free-form action calls `_dev_win()` in `game_state.py`, which forces stats to the win condition without an API call.
