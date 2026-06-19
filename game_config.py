@@ -24,7 +24,10 @@ SCENE_SYSTEM_PROMPT = (
     "no prose, no markdown, just the SVG. You use gradients, layering, and blur filters "
     "to create rich, painterly depth from pure SVG primitives. Every element you draw "
     "contributes to a coherent, atmospheric scene. Do not render a sky — the canvas "
-    "is filled by jungle, clearing, river, and harbour only."
+    "is filled by clearing, river, harbour, and settlement structures. "
+    "The SETTLEMENT is always the focal subject: open cleared land with buildings, "
+    "kampong huts, godowns, wharves, and people must dominate the canvas. "
+    "Jungle appears only as a distant fringe at the top edge — never the main subject."
 )
 
 # Metric keys -> display label. Order here drives the metric column order.
@@ -151,25 +154,30 @@ CANVAS: 900x600px SVG. Aerial view of Singapore in 1819, looking from the northe
 Style: semi-realistic historical illustration, muted tropical palette, no text labels.
 
 GEOGRAPHIC SETTING (maintain these throughout; you may evolve them naturally but not drastically):
-  - Tropical jungle and forest: dark green, the dominant backdrop covering most of the canvas
-  - Settlement clearing: a roughly trapezoidal open zone in the centre-lower area of the canvas,
-    wider at the bottom than the top, representing cleared land along the riverbank
+  - Settlement clearing: THE PRIMARY SUBJECT — a large open zone of pale sandy-tan earth
+    occupying the central and lower two-thirds of the canvas, wide at the bottom and tapering
+    inland. This is where all buildings, kampongs, wharves, and people sit. It must be visually
+    dominant — clearly readable open land, not obscured by trees.
   - Singapore River: a diagonal blue-grey channel cutting NW to SE through the clearing,
     narrowing inland and widening toward the harbour. This is the commercial spine of the
     settlement; kampongs cluster on its north/left bank, godowns and wharves on its south/right bank.
   - Harbour and sea: blue water filling the bottom portion of the canvas (roughly the lower fifth),
     with the river mouth opening into it
-  - The clearing is bordered by jungle on three sides and opens to the sea at the bottom
+  - Tropical jungle and forest: dark green, confined to the upper edges and upper corners of the
+    canvas only — a distant fringe of treeline, NOT spreading down into the settlement area.
+    Jungle should cover at most the upper quarter of the canvas. Do NOT let jungle intrude into
+    the clearing or obscure any buildings.
 
 CURRENT SETTLEMENT STATE — phase: {phase}, progress: {settlement_progress}/100:
 {settlement_description}
 
 {scene_counts_block}
 {action_context_block}GEOGRAPHIC ANCHORS (keep stable; all settlement elements may evolve freely):
-  - Jungle must remain the dominant backdrop element
+  - The clearing (open land) must dominate the canvas — buildings and structures should be clearly
+    visible and numerous, filling the cleared zone
+  - Jungle is confined to the upper edge only; it must NOT be the dominant visual element
   - The Singapore River must keep its roughly diagonal NW-to-SE axis through the clearing
   - The sea must remain at the bottom of the canvas
-  - The clearing must remain in roughly the same region of the canvas
   - All settlement elements stay within the clearing and riverbank zones
 
 OUTPUT: One complete, valid SVG document. No prose. No markdown fences.
